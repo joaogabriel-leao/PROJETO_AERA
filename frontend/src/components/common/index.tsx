@@ -309,3 +309,8 @@ export function DropdownMenu({
     </details>
   );
 }
+
+// Aviso verde de operacao concluida com sucesso.
+export function SuccessText({ children }: { children: ReactNode }) {
+  return <p role="status" style={{ color: '#1e7e34', margin: '0 0 1rem', fontWeight: 600, border: '1px solid #1e7e34', borderRadius: 8, padding: '0.75rem 1rem', background: '#e8f5e9' }}>✓ {children}</p>
+}

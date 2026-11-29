@@ -1,8 +1,9 @@
-import { Archive, ChevronDown, Eye, ImagePlus, PackagePlus, Pencil, Plus, Save, Search, Trash2, Wrench, X, AlertCircle } from 'lucide-react'
+import { Archive, ChevronDown, Eye, PackagePlus, Pencil, Plus, Save, Search, Trash2, Wrench, X, AlertCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Breadcrumb, Button, DataTable, EmptyState, Field, FormSection, PageHeader, StatusBadge } from '../../components/common'
+import { Breadcrumb, Button, DataTable, EmptyState, Field, FormSection, PageHeader, StatusBadge, SuccessText } from '../../components/common'
+import { useFlashMessage } from '../../hooks/useFlashMessage'
 import { StatCard } from '../../components/dashboard/StatCard'
 import { assetService, ApiError } from '../../services'
 import type { Asset, AssetCondition, AssetInput, AssetStatus, AssetSummary, StatusTone } from '../../types'
@@ -35,6 +36,12 @@ const STATUS_TONES: Record<AssetStatus, StatusTone> = {
 }
 
 export function AssetsList() {
+  const flashMessage = useFlashMessage()
+  const [deleteSuccess, setDeleteSuccess] = useState<string | null>(null)
+  const successMessage = deleteSuccess ?? flashMessage
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [toDelete, setToDelete] = useState<Asset | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [assets, setAssets] = useState<Asset[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -47,6 +54,26 @@ export function AssetsList() {
   const [page, setPage] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   const [totalElements, setTotalElements] = useState(0)
+
+  // Exclui o item confirmado e recarrega a lista (volta uma pagina se era o ultimo da pagina).
+  async function handleDelete() {
+    if (!toDelete) return
+    setDeleting(true)
+    setActionError(null)
+    setDeleteSuccess(null)
+    try {
+      await assetService.delete(toDelete.id)
+      setDeleteSuccess(`Item ${toDelete.name} excluído com sucesso!`)
+      setToDelete(null)
+      if (assets.length === 1 && page > 0) setPage(page - 1)
+      else await fetchAssets()
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Não foi possível excluir o item.')
+      setToDelete(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   // Resumo real (do backend) para os cards de estatistica.
   const [summary, setSummary] = useState<AssetSummary | null>(null)
@@ -121,6 +148,19 @@ export function AssetsList() {
         action={<Link className="button button-primary" to="/patrimonio/novo"><Plus size={18} />Cadastrar item</Link>}
       />
 
+      {successMessage && <SuccessText>{successMessage}</SuccessText>}
+      {actionError && <p role="alert" style={{ color: '#c0392b', margin: '0 0 1rem', whiteSpace: 'pre-line', fontWeight: 600, border: '1px solid #c0392b', borderRadius: 8, padding: '0.75rem 1rem', background: '#fdecea' }}>{actionError}</p>}
+      {toDelete && (
+        <section className="card detail-card" style={{ marginBottom: '1rem', minHeight: 0 }}>
+          <h2>Excluir item</h2>
+          <p>Tem certeza que deseja excluir o item <strong>{toDelete.name}</strong> ({toDelete.code})?</p>
+          <div className="form-actions">
+            <Button variant="secondary" onClick={() => setToDelete(null)} disabled={deleting}><X size={18} />Cancelar</Button>
+            <Button variant="ghost" onClick={handleDelete} disabled={deleting}><Trash2 size={18} />{deleting ? 'Excluindo...' : 'Confirmar exclusão'}</Button>
+          </div>
+        </section>
+      )}
+
       <section className="stats-grid asset-stats">
         <StatCard label="Total de itens" value={String(stats.total)} icon={<Archive size={22} />} />
         <StatCard label="Disponíveis" value={String(stats.available)} icon={<PackagePlus size={22} />} accent="teal" />
@@ -190,13 +230,13 @@ export function AssetsList() {
                   <td>{asset.name}</td>
                   <td>{asset.category}</td>
                   <td>{asset.quantity} {asset.unit}</td>
-                  <td>{asset.location}</td>
+                  <td>{asset.location || '—'}</td>
                   <td>{CONDITION_LABELS[asset.condition]}</td>
                   <td><StatusBadge tone={STATUS_TONES[asset.status]}>{STATUS_LABELS[asset.status]}</StatusBadge></td>
                   <td>
-                    <Link className="icon-button" to={`/patrimonio/${asset.id}`} aria-label="Ver detalhes">
-                      <Eye size={18} />
-                    </Link>
+                    <Link className="icon-button" to={`/patrimonio/${asset.id}`} aria-label={`Ver detalhes de ${asset.name}`}><Eye size={18} /></Link>
+                    <Link className="icon-button" to={`/patrimonio/${asset.id}/editar`} aria-label={`Editar ${asset.name}`}><Pencil size={18} /></Link>
+                    <button className="icon-button" type="button" aria-label={`Excluir ${asset.name}`} onClick={() => setToDelete(asset)}><Trash2 size={18} /></button>
                   </td>
                 </tr>
               ))
@@ -240,6 +280,54 @@ const STATUS_OPTIONS: { label: string; value: AssetStatus }[] = [
 const CATEGORY_OPTIONS = ['Equipamento esportivo', 'Móvel', 'Eletrônico', 'Ferramenta', 'Outro']
 const UNIT_OPTIONS = ['Unidade', 'Kit', 'Par', 'Conjunto']
 
+// Mascara do valor de aquisicao: aceita inteiro ou decimal digitado com ',' ou '.',
+// com no maximo 2 casas decimais. Exibe milhar com '.' e decimal com ','.
+function mascararValor(raw: string): string {
+  const limpo = raw.replace(/[^\d.,]/g, '')
+  const ultimo = Math.max(limpo.lastIndexOf(','), limpo.lastIndexOf('.'))
+  let inteiro = limpo
+  let decimal: string | null = null
+  if (ultimo >= 0 && limpo.length - ultimo - 1 <= 2) {
+    inteiro = limpo.slice(0, ultimo)
+    decimal = limpo.slice(ultimo + 1)
+  }
+  inteiro = inteiro.replace(/[.,]/g, '').replace(/^0+(?=\d)/, '').slice(0, 13)
+  const milhar = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  if (decimal === null) return milhar
+  return `${milhar || '0'},${decimal}`
+}
+
+// Converte o valor mascarado (ex.: "1.234,50") para numero. Undefined quando vazio, NaN quando invalido.
+function converterValor(valor: string | number | undefined): number | undefined {
+  if (valor === undefined || valor === '') return undefined
+  if (typeof valor === 'number') return valor
+  const numero = Number(valor.replace(/\./g, '').replace(',', '.'))
+  return Number.isNaN(numero) ? NaN : numero
+}
+
+// Regras de preenchimento do item (espelham o backend). Uma mensagem clara por problema.
+function validarItem(dados: { name?: string; description?: string; quantity?: number | string; code?: string; location?: string; supplier?: string; notes?: string; acquisitionValue?: number | string; acquisitionDate?: string }): string[] {
+  const problemas: string[] = []
+  if (!dados.name?.trim()) problemas.push('Nome do item: campo obrigatório. Informe o nome do item.')
+  else if (dados.name.trim().length > 60) problemas.push(`Nome do item: máximo de 60 caracteres (você digitou ${dados.name.trim().length}). Reduza o texto.`)
+  if (!dados.description?.trim()) problemas.push('Descrição: campo obrigatório. Descreva o item.')
+  else if (dados.description.trim().length > 255) problemas.push(`Descrição: máximo de 255 caracteres (você digitou ${dados.description.trim().length}). Reduza o texto.`)
+  const quantidade = dados.quantity === '' || dados.quantity == null ? NaN : Number(dados.quantity)
+  if (Number.isNaN(quantidade)) problemas.push('Quantidade: campo obrigatório. Informe a quantidade (0 ou mais).')
+  else if (!Number.isInteger(quantidade)) problemas.push('Quantidade inválida: informe um número inteiro, sem casas decimais.')
+  else if (quantidade < 0) problemas.push('Quantidade inválida: não pode ser negativa.')
+  if (dados.acquisitionDate !== undefined && !dados.acquisitionDate) problemas.push('Data de aquisição: campo obrigatório. Informe a data de aquisição do item.')
+  if ((dados.code?.trim().length ?? 0) > 40) problemas.push('Código: máximo de 40 caracteres. Reduza o texto ou deixe em branco para gerar automaticamente.')
+  if ((dados.location?.trim().length ?? 0) > 20) problemas.push('Localização: máximo de 20 caracteres. Reduza o texto.')
+  if ((dados.supplier?.trim().length ?? 0) > 60) problemas.push('Fornecedor: máximo de 60 caracteres. Reduza o texto.')
+  if ((dados.notes?.trim().length ?? 0) > 255) problemas.push('Observações: máximo de 255 caracteres. Reduza o texto.')
+  const valor = converterValor(dados.acquisitionValue)
+  if (valor !== undefined && Number.isNaN(valor)) problemas.push('Valor de aquisição inválido: informe um número. Exemplo: 1.234,50.')
+  else if (valor !== undefined && valor < 0) problemas.push('Valor de aquisição inválido: não pode ser negativo.')
+  else if (valor !== undefined && valor >= 1e13) problemas.push('Valor de aquisição inválido: use no máximo 13 dígitos inteiros. Exemplo: 1.234,50.')
+  return problemas
+}
+
 // Estado inicial do formulario.
 const initialForm = {
   code: '',
@@ -257,11 +345,45 @@ const initialForm = {
   notes: '',
 }
 
+// Converte o item do backend para o formato do formulario (valor volta para a mascara).
+function toForm(asset: Asset): typeof initialForm {
+  return {
+    code: asset.code,
+    name: asset.name,
+    category: asset.category,
+    description: asset.description ?? '',
+    quantity: String(asset.quantity),
+    unit: asset.unit,
+    location: asset.location ?? '',
+    condition: asset.condition,
+    status: asset.status,
+    acquisitionDate: asset.acquisitionDate ?? '',
+    acquisitionValue: asset.acquisitionValue != null ? mascararValor(String(asset.acquisitionValue)) : '',
+    supplier: asset.supplier ?? '',
+    notes: asset.notes ?? '',
+  }
+}
+
+// Cadastro (/patrimonio/novo) e edicao (/patrimonio/:id/editar) compartilham o mesmo formulario.
 export function AssetForm() {
+  const { id } = useParams<{ id: string }>()
+  const isEdit = Boolean(id)
   const navigate = useNavigate()
   const [form, setForm] = useState(initialForm)
+  const [loading, setLoading] = useState(isEdit)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!id) return
+    let active = true
+    assetService.getById(id)
+      .then((asset) => { if (active) setForm(toForm(asset)) })
+      .catch((err) => { if (active) setLoadError(err instanceof ApiError ? err.message : 'Não foi possível carregar o item.') })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [id])
 
   // Atualiza um campo do formulario de forma generica.
   function updateField<K extends keyof typeof initialForm>(key: K, value: (typeof initialForm)[K]) {
@@ -274,16 +396,13 @@ export function AssetForm() {
 
     // Validacao dos campos obrigatorios ANTES de enviar ao backend.
     // Monta uma lista com o que estiver faltando para exibir uma mensagem clara.
-    const faltando: string[] = []
-    if (!form.name.trim()) faltando.push('Nome do item')
-    if (!form.location.trim()) faltando.push('Localização')
-    const quantidade = Number(form.quantity)
-    if (form.quantity === '' || Number.isNaN(quantidade) || quantidade < 0) faltando.push('Quantidade (número igual ou maior que zero)')
-
-    if (faltando.length > 0) {
-      setError(`Não foi possível cadastrar. Preencha corretamente: ${faltando.join(', ')}.`)
+    const problemas = validarItem({ name: form.name, description: form.description, quantity: form.quantity, code: form.code, location: form.location, supplier: form.supplier, notes: form.notes, acquisitionValue: form.acquisitionValue, acquisitionDate: form.acquisitionDate })
+    if (problemas.length > 0) {
+      setError(problemas.join('\n'))
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       return // interrompe: nao envia ao backend
     }
+    const quantidade = Number(form.quantity)
 
     setSaving(true)
 
@@ -295,37 +414,73 @@ export function AssetForm() {
       category: form.category,
       quantity: quantidade,
       unit: form.unit,
-      location: form.location.trim(),
+      location: form.location.trim() || undefined,
       condition: form.condition,
       status: form.status,
-      acquisitionDate: form.acquisitionDate || undefined,
-      acquisitionValue: form.acquisitionValue ? Number(form.acquisitionValue) : undefined,
+      acquisitionDate: form.acquisitionDate,
+      acquisitionValue: converterValor(form.acquisitionValue),
       supplier: form.supplier.trim() || undefined,
       notes: form.notes.trim() || undefined,
-      description: form.description.trim() || undefined,
+      description: form.description.trim(),
     }
 
     try {
-      await assetService.create(payload)
-      // Deu certo: volta para a lista de patrimonio.
-      navigate('/patrimonio')
+      if (isEdit && id) {
+        // PATCH: o codigo nao e editavel; campos opcionais vazios limpam o valor salvo.
+        await assetService.update(id, {
+          name: payload.name,
+          description: payload.description,
+          category: payload.category,
+          quantity: payload.quantity,
+          unit: payload.unit,
+          location: payload.location ?? '',
+          condition: payload.condition,
+          status: payload.status,
+          acquisitionDate: payload.acquisitionDate,
+          acquisitionValue: payload.acquisitionValue,
+          supplier: payload.supplier ?? '',
+          notes: payload.notes ?? '',
+        })
+        navigate(`/patrimonio/${id}`, { state: { success: `Alterações do item ${payload.name} salvas com sucesso!` } })
+      } else {
+        await assetService.create(payload)
+        // Deu certo: volta para a lista de patrimonio com aviso de sucesso.
+        navigate('/patrimonio', { state: { success: `Item ${payload.name} cadastrado com sucesso!` } })
+      }
     } catch (err) {
       // Mostra a mensagem amigavel vinda do backend (campo "message").
       const message = err instanceof ApiError ? err.message : 'Não foi possível salvar o item. Tente novamente.'
       setError(message)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } finally {
       setSaving(false)
     }
   }
 
+  const title = isEdit ? 'Editar item' : 'Cadastrar item'
+
+  if (loading) {
+    return <><Breadcrumb items={['Patrimônio', title]} /><EmptyState icon={<Archive size={25} />} title="Carregando item..." /></>
+  }
+  if (loadError) {
+    return (
+      <>
+        <Breadcrumb items={['Patrimônio', title]} />
+        <EmptyState icon={<Archive size={25} />} title="Item não encontrado." description={loadError} action={<Link className="button button-primary" to="/patrimonio">Voltar para a lista</Link>} />
+      </>
+    )
+  }
+
   return (
     <>
-      <Breadcrumb items={['Patrimônio', 'Cadastrar item']} />
-      <PageHeader title="Cadastrar item" description="Adicione um equipamento ou bem ao patrimônio da AERA." />
-      <form onSubmit={handleSubmit} className="form-card">
+      <Breadcrumb items={['Patrimônio', title]} />
+      <PageHeader title={title} description={isEdit ? 'Altere as informações e salve.' : 'Adicione um equipamento ou bem ao patrimônio da AERA.'} />
+      {error && <p role="alert" style={{ color: '#c0392b', margin: '0 0 1rem', whiteSpace: 'pre-line', fontWeight: 600, border: '1px solid #c0392b', borderRadius: 8, padding: '0.75rem 1rem', background: '#fdecea' }}>{error}</p>}
+      <form onSubmit={handleSubmit} className="form-card" noValidate>
         <FormSection title="Identificação" description="Informações básicas para identificar o item.">
           <Field label="Código do patrimônio">
             <input
+              disabled={isEdit}
               placeholder="Ex.: PAT-0001 (Se deixar vazio o código sera geradoa automaticamente)"
               value={form.code}
               onChange={(e) => updateField('code', e.target.value)}
@@ -333,6 +488,7 @@ export function AssetForm() {
           </Field>
           <Field label="Nome do item" required>
             <input
+              maxLength={60}
               value={form.name}
               onChange={(e) => updateField('name', e.target.value)}
             />
@@ -345,9 +501,10 @@ export function AssetForm() {
               ))}
             </select>
           </label>
-          <Field label="Descrição" wide>
+          <Field label="Descrição" required wide>
             <textarea
               rows={4}
+              maxLength={255}
               placeholder="Descreva o item, suas características ou especificações."
               value={form.description}
               onChange={(e) => updateField('description', e.target.value)}
@@ -372,13 +529,14 @@ export function AssetForm() {
               ))}
             </select>
           </label>
-          <Field label="Localização" required>
+          <Field label="Localização">
             <input
+              maxLength={20}
               value={form.location}
               onChange={(e) => updateField('location', e.target.value)}
             />
           </Field>
-          <Field label="Data de aquisição">
+          <Field label="Data de aquisição" required>
             <input
               type="date"
               value={form.acquisitionDate}
@@ -409,16 +567,16 @@ export function AssetForm() {
         <FormSection title="Informações adicionais">
           <Field label="Valor de aquisição">
             <input
-              type="number"
-              min="0"
-              step="0.01"
+              type="text"
+              inputMode="decimal"
               placeholder="0,00"
               value={form.acquisitionValue}
-              onChange={(e) => updateField('acquisitionValue', e.target.value)}
+              onChange={(e) => updateField('acquisitionValue', mascararValor(e.target.value))}
             />
           </Field>
           <Field label="Fornecedor">
             <input
+              maxLength={60}
               value={form.supplier}
               onChange={(e) => updateField('supplier', e.target.value)}
             />
@@ -426,47 +584,19 @@ export function AssetForm() {
           <Field label="Observações" wide>
             <textarea
               rows={4}
+              maxLength={255}
               placeholder="Inclua observações relevantes sobre o item."
               value={form.notes}
               onChange={(e) => updateField('notes', e.target.value)}
             />
           </Field>
-          {/* Upload de foto em stand-by: campo visual, ainda nao enviado ao backend. */}
-          <label className="upload-box field-wide">
-            <ImagePlus size={24} />
-            <strong>Adicionar foto do item</strong>
-            <span>Em breve — o envio de imagem ainda não está disponível.</span>
-            <input type="file" accept="image/*" disabled />
-          </label>
         </FormSection>
 
-        {error && (
-          <div
-            role="alert"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              margin: '4px 27px 20px',
-              padding: '12px 16px',
-              background: '#fdecea',
-              border: '1px solid #f5b7b1',
-              borderRadius: 10,
-              color: '#a93226',
-              fontWeight: 600,
-              fontSize: 14,
-            }}
-          >
-            <AlertCircle size={20} />
-            <span>{error}</span>
-          </div>
-        )}
-
         <div className="form-actions">
-          <Link className="button button-secondary" to="/patrimonio">Cancelar</Link>
+          <Link className="button button-secondary" to={isEdit && id ? `/patrimonio/${id}` : '/patrimonio'}>Cancelar</Link>
           <Button type="submit" disabled={saving}>
             <PackagePlus size={18} />
-            {saving ? 'Salvando...' : 'Salvar item'}
+            {saving ? 'Salvando...' : isEdit ? 'Salvar alterações' : 'Salvar item'}
           </Button>
         </div>
       </form>
@@ -483,10 +613,9 @@ export function AssetDetails() {
   const [error, setError] = useState<string | null>(null)
 
   // Modos da tela e estados das acoes.
-  const [editing, setEditing] = useState(false)
-  const [editForm, setEditForm] = useState<Partial<AssetInput>>({})
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const successMessage = useFlashMessage()
 
   const [changingStatus, setChangingStatus] = useState(false)
   const [newStatus, setNewStatus] = useState<AssetStatus>('DISPONIVEL')
@@ -515,47 +644,6 @@ export function AssetDetails() {
   useEffect(() => {
     fetchAsset()
   }, [fetchAsset])
-
-  // Abre o modo de edicao pre-preenchendo o formulario com os dados atuais.
-  function startEditing() {
-    if (!asset) return
-    setActionError(null)
-    setEditForm({
-      name: asset.name,
-      category: asset.category,
-      quantity: asset.quantity,
-      unit: asset.unit,
-      location: asset.location,
-      condition: asset.condition,
-      status: asset.status,
-      acquisitionValue: asset.acquisitionValue,
-      supplier: asset.supplier,
-      notes: asset.notes,
-    })
-    setEditing(true)
-  }
-
-  function updateEditField<K extends keyof AssetInput>(key: K, value: AssetInput[K]) {
-    setEditForm((prev) => ({ ...prev, [key]: value }))
-  }
-
-  // Salva a edicao (PATCH).
-  async function handleEditSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!id) return
-    setActionError(null)
-    setSaving(true)
-    try {
-      const updated = await assetService.update(id, editForm)
-      setAsset(updated)
-      setEditing(false)
-    } catch (err) {
-      const message = err instanceof ApiError ? err.message : 'Não foi possível salvar as alterações.'
-      setActionError(message)
-    } finally {
-      setSaving(false)
-    }
-  }
 
   // Altera apenas a situacao (PATCH so com o campo status).
   async function handleStatusChange() {
@@ -624,22 +712,19 @@ export function AssetDetails() {
           <h1>{asset.name}</h1>
           <p><StatusBadge tone={STATUS_TONES[asset.status]}>{STATUS_LABELS[asset.status]}</StatusBadge></p>
         </div>
-        {!editing && (
-          <div className="detail-actions">
-            <Button variant="secondary" onClick={() => { setChangingStatus(true); setNewStatus(asset.status) }}>
-              <ChevronDown size={18} />Alterar situação
-            </Button>
-            <Button variant="secondary" onClick={startEditing}>
-              <Pencil size={18} />Editar item
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirmingDelete(true)}>
-              <Trash2 size={18} />Excluir
-            </Button>
-          </div>
-        )}
+        <div className="detail-actions">
+          <Button variant="secondary" onClick={() => { setChangingStatus(true); setNewStatus(asset.status) }}>
+            <ChevronDown size={18} />Alterar situação
+          </Button>
+          <Link className="button button-secondary" to={`/patrimonio/${asset.id}/editar`}><Pencil size={18} />Editar item</Link>
+          <Button variant="ghost" onClick={() => setConfirmingDelete(true)}>
+            <Trash2 size={18} />Excluir
+          </Button>
+        </div>
       </section>
 
-      {actionError && <p role="alert" style={{ color: '#c0392b', margin: '0 0 1rem' }}>{actionError}</p>}
+      {successMessage && <SuccessText>{successMessage}</SuccessText>}
+      {actionError && <p role="alert" style={{ color: '#c0392b', margin: '0 0 1rem', whiteSpace: 'pre-line', fontWeight: 600 }}>{actionError}</p>}
 
       {/* Dialogo: alterar situacao */}
       {changingStatus && (
@@ -672,76 +757,24 @@ export function AssetDetails() {
         </section>
       )}
 
-      {editing ? (
-        /* MODO EDICAO */
-        <form onSubmit={handleEditSubmit} className="form-card">
-          <FormSection title="Editar item" description="Altere as informações e salve.">
-            <Field label="Nome do item" required>
-              <input required value={editForm.name ?? ''} onChange={(e) => updateEditField('name', e.target.value)} />
-            </Field>
-            <label className="field">
-              <span>Categoria</span>
-              <select value={editForm.category ?? ''} onChange={(e) => updateEditField('category', e.target.value)}>
-                {CATEGORY_OPTIONS.map((option) => (<option key={option} value={option}>{option}</option>))}
-              </select>
-            </label>
-            <Field label="Quantidade" required>
-              <input type="number" min="0" required value={editForm.quantity ?? 0} onChange={(e) => updateEditField('quantity', Number(e.target.value))} />
-            </Field>
-            <label className="field">
-              <span>Unidade</span>
-              <select value={editForm.unit ?? ''} onChange={(e) => updateEditField('unit', e.target.value)}>
-                {UNIT_OPTIONS.map((option) => (<option key={option} value={option}>{option}</option>))}
-              </select>
-            </label>
-            <Field label="Localização" required>
-              <input required value={editForm.location ?? ''} onChange={(e) => updateEditField('location', e.target.value)} />
-            </Field>
-            <label className="field">
-              <span>Estado de conservação</span>
-              <select value={editForm.condition ?? 'NOVO'} onChange={(e) => updateEditField('condition', e.target.value as AssetCondition)}>
-                {(Object.keys(CONDITION_LABELS) as AssetCondition[]).map((value) => (<option key={value} value={value}>{CONDITION_LABELS[value]}</option>))}
-              </select>
-            </label>
-            <Field label="Valor de aquisição">
-              <input type="number" min="0" step="0.01" value={editForm.acquisitionValue ?? ''} onChange={(e) => updateEditField('acquisitionValue', e.target.value ? Number(e.target.value) : undefined)} />
-            </Field>
-            <Field label="Fornecedor">
-              <input value={editForm.supplier ?? ''} onChange={(e) => updateEditField('supplier', e.target.value)} />
-            </Field>
-            <Field label="Observações" wide>
-              <textarea rows={4} value={editForm.notes ?? ''} onChange={(e) => updateEditField('notes', e.target.value)} />
-            </Field>
-          </FormSection>
-          <div className="form-actions">
-            <Button type="button" variant="secondary" onClick={() => setEditing(false)} disabled={saving}><X size={18} />Cancelar</Button>
-            <Button type="submit" disabled={saving}><Save size={18} />{saving ? 'Salvando...' : 'Salvar alterações'}</Button>
-          </div>
-        </form>
-      ) : (
-        /* MODO VISUALIZACAO */
         <section className="detail-grid">
           <section className="card detail-card">
             <h2>Informações do item</h2>
             <dl className="detail-list">
               <div><dt>Código</dt><dd>{asset.code}</dd></div>
+              <div className="detail-list-wide"><dt>Descrição</dt><dd>{asset.description || '—'}</dd></div>
               <div><dt>Categoria</dt><dd>{asset.category}</dd></div>
               <div><dt>Quantidade</dt><dd>{asset.quantity} {asset.unit}</dd></div>
-              <div><dt>Localização</dt><dd>{asset.location}</dd></div>
+              <div><dt>Localização</dt><dd>{asset.location || '—'}</dd></div>
               <div><dt>Estado de conservação</dt><dd>{CONDITION_LABELS[asset.condition]}</dd></div>
               <div><dt>Situação</dt><dd><StatusBadge tone={STATUS_TONES[asset.status]}>{STATUS_LABELS[asset.status]}</StatusBadge></dd></div>
               <div><dt>Data de aquisição</dt><dd>{asset.acquisitionDate ?? '—'}</dd></div>
               <div><dt>Valor de aquisição</dt><dd>{asset.acquisitionValue != null ? asset.acquisitionValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—'}</dd></div>
-              <div><dt>Fornecedor</dt><dd>{asset.supplier ?? '—'}</dd></div>
-              <div className="detail-list-wide"><dt>Observações</dt><dd>{asset.notes ?? '—'}</dd></div>
+              <div><dt>Fornecedor</dt><dd>{asset.supplier || '—'}</dd></div>
+              <div className="detail-list-wide"><dt>Observações</dt><dd>{asset.notes || '—'}</dd></div>
             </dl>
           </section>
-          <section className="card detail-card">
-            <h2>Histórico do item</h2>
-            <EmptyState icon={<Wrench size={25} />} title="Nenhum evento registrado." description="Manutenções, empréstimos, devoluções e baixas serão exibidos aqui." />
-          </section>
         </section>
-      )}
     </>
   )
 }
