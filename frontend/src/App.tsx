@@ -47,6 +47,7 @@ export default function App() {
         <Route path="/patrimonio" element={<AssetsList />} />
         <Route path="/patrimonio/novo" element={<AssetForm />} />
         <Route path="/patrimonio/:id" element={<AssetDetails />} />
+        <Route path="/patrimonio/:id/editar" element={<AssetForm />} />
         <Route path="/financeiro" element={<FinancialPage />} />
         <Route
           path="/financeiro/nova-movimentacao"

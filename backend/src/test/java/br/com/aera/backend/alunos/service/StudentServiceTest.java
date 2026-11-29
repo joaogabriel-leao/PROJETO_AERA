@@ -9,6 +9,7 @@ import br.com.aera.backend.alunos.dto.StudentDetailResponse;
 import br.com.aera.backend.alunos.dto.StudentUpdateRequest;
 import br.com.aera.backend.alunos.repository.StudentRepository;
 import br.com.aera.backend.common.exception.ResourceNotFoundException;
+import br.com.aera.backend.common.exception.ValidationFailedException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.ConstraintViolationException;
@@ -74,7 +75,7 @@ class StudentServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"fullName", "birthDate", "status"})
+    @ValueSource(strings = {"fullName", "birthDate", "status", "sex", "phone"})
     void deveRejeitarCadastroSemCampoObrigatorio(String field) {
         Map<String, Object> payload = cadastroMinimo();
         payload.remove(field);
@@ -249,12 +250,12 @@ class StudentServiceTest {
     void deveLimparCamposOpcionaisExplicitamenteIncluindoData() {
         var created = service.create(mapper.convertValue(cadastroCompleto(), StudentCreateRequest.class));
         var updated = service.update(created.id(), updateRequest(Map.of(
-                "clearFields", List.of("phone", "cpf", "startDate"))));
+                "clearFields", List.of("rg", "cpf", "startDate"))));
 
-        assertThat(updated.phone()).isNull();
+        assertThat(updated.rg()).isNull();
         assertThat(updated.cpf()).isNull();
         assertThat(updated.startDate()).isNull();
-        assertThat(updated.rg()).isEqualTo("RG-FICTICIO");
+        assertThat(updated.phone()).isEqualTo("00000000000");
         assertThat(service.getById(created.id())).isEqualTo(updated);
     }
 
@@ -265,9 +266,9 @@ class StudentServiceTest {
         assertThat(created.fullName()).isEqualTo("Aluno ficticio");
 
         var updated = service.update(created.id(), updateRequest(Map.of(
-                "phone", "   ", "email", "", "notes", "", "city", "  Cidade ficticia  ")));
+                "whatsapp", "   ", "email", "", "notes", "", "city", "  Cidade ficticia  ")));
 
-        assertThat(updated.phone()).isNull();
+        assertThat(updated.whatsapp()).isNull();
         assertThat(updated.email()).isNull();
         assertThat(updated.notes()).isNull();
         assertThat(updated.city()).isEqualTo("Cidade ficticia");
@@ -292,6 +293,43 @@ class StudentServiceTest {
                 "fullName", "Nome ficticio alterado", "notes", "Outro texto ficticio",
                 "clearFields", List.of("notes")))))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThat(service.getById(created.id())).isEqualTo(before);
+    }
+
+    @Test
+    void deveExigirResponsavelParaMenorDeIdadeNoCadastro() {
+        Map<String, Object> payload = cadastroMinimo();
+        payload.put("birthDate", LocalDate.now().minusYears(10).toString());
+        payload.remove("guardianName");
+        payload.remove("guardianPhone");
+
+        assertThatThrownBy(() -> service.create(mapper.convertValue(payload, StudentCreateRequest.class)))
+                .isInstanceOf(ValidationFailedException.class)
+                .hasMessageContaining("menor de idade (10 anos)")
+                .hasMessageContaining("nome do responsável")
+                .hasMessageContaining("telefone do responsável");
+        assertThat(repository.count()).isZero();
+    }
+
+    @Test
+    void deveAceitarAdultoSemResponsavel() {
+        Map<String, Object> payload = cadastroMinimo();
+        payload.put("birthDate", LocalDate.now().minusYears(18).toString());
+        payload.remove("guardianName");
+        payload.remove("guardianPhone");
+
+        assertThat(service.create(mapper.convertValue(payload, StudentCreateRequest.class)).id()).isNotNull();
+    }
+
+    @Test
+    void deveRejeitarEdicaoQueApagaCampoObrigatorio() {
+        var created = service.create(createRequest(Map.of()));
+        var before = service.getById(created.id());
+
+        assertThatThrownBy(() -> service.update(created.id(), updateRequest(Map.of("phone", "  "))))
+                .isInstanceOf(ValidationFailedException.class).hasMessageContaining("Telefone de contato");
+        assertThatThrownBy(() -> service.update(created.id(), updateRequest(Map.of("guardianPhone", ""))))
+                .isInstanceOf(ValidationFailedException.class).hasMessageContaining("telefone do responsável");
         assertThat(service.getById(created.id())).isEqualTo(before);
     }
 
@@ -378,29 +416,31 @@ class StudentServiceTest {
     }
 
     private Map<String, Object> cadastroMinimo() {
-        return new HashMap<>(Map.of("fullName", "Aluno ficticio", "birthDate", "2010-06-15", "status", "ATIVO"));
+        return new HashMap<>(Map.of("fullName", "Aluno ficticio", "birthDate", "2010-06-15", "status", "ATIVO",
+                "sex", "Feminino", "phone", "00000000000",
+                "guardianName", "Responsavel ficticio", "guardianPhone", "00000000001"));
     }
 
     private Map<String, Object> cadastroCompleto() {
         Map<String, Object> payload = cadastroMinimo();
         payload.put("sex", "Prefiro nao informar");
-        payload.put("cpf", "CPF-FICTICIO");
-        payload.put("rg", "RG-FICTICIO");
+        payload.put("cpf", "11122233344");
+        payload.put("rg", "123456789");
         payload.put("address", "Endereco ficticio");
         payload.put("neighborhood", "Bairro ficticio");
         payload.put("city", "Cidade ficticia");
-        payload.put("zipCode", "00000-000");
+        payload.put("zipCode", "00000000");
         payload.put("phone", "00000000000");
         payload.put("whatsapp", "00000000000");
         payload.put("email", "aluno@example.invalid");
         payload.put("guardianName", "Responsavel ficticio");
-        payload.put("guardianCpf", "RESP-FICTICIO");
+        payload.put("guardianCpf", "55566677788");
         payload.put("guardianPhone", "00000000000");
         payload.put("guardianWhatsapp", "00000000000");
         payload.put("relationship", "Outro");
         payload.put("modality", "Surf");
         payload.put("level", "Iniciante");
-        payload.put("classGroup", "Turma ficticia");
+        payload.put("classGroup", "T-1");
         payload.put("startDate", "2026-01-10");
         payload.put("notes", "Observacao ficticia");
         payload.put("importantInformation", "Informacao ficticia");

@@ -59,9 +59,10 @@ export type Asset = {
   code: string
   name: string
   category: string
+  description?: string
   quantity: number
   unit: string
-  location: string
+  location?: string
   condition: AssetCondition
   status: AssetStatus
   acquisitionDate?: string
@@ -70,7 +71,7 @@ export type Asset = {
   notes?: string
 }
 
-export type AssetInput = Omit<Asset, 'id'> & { description?: string; photo?: File }
+export type AssetInput = Omit<Asset, 'id' | 'description'> & { description: string }
 
 export type AssetSummary = {
   total: number

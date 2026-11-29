@@ -26,8 +26,8 @@ class StudentRepositoryTest {
     @Test
     void devePersistirCamposAdicionaisPreservandoIdentificacaoEDataDeCadastro() {
         Student student = alunoFicticio("ALU-TESTE-1");
-        student.setCpf("CPF-FICTICIO");
-        student.setRg("RG-FICTICIO");
+        student.setCpf("11122233344");
+        student.setRg("123456789");
         student.setSex("Prefiro nao informar");
         student.setPhone("00000000000");
         student.setWhatsapp("00000000000");
@@ -35,15 +35,15 @@ class StudentRepositoryTest {
         student.setAddress("Endereco ficticio");
         student.setNeighborhood("Bairro ficticio");
         student.setCity("Cidade ficticia");
-        student.setZipCode("00000-000");
+        student.setZipCode("00000000");
         student.setGuardianName("Responsavel ficticio");
-        student.setGuardianCpf("RESP-FICTICIO");
+        student.setGuardianCpf("55566677788");
         student.setGuardianPhone("00000000000");
         student.setGuardianWhatsapp("00000000000");
         student.setRelationship("Outro");
         student.setModality("Surf");
         student.setLevel("Iniciante");
-        student.setClassGroup("Turma ficticia");
+        student.setClassGroup("T-1");
         student.setStartDate(LocalDate.of(2026, 1, 10));
         student.setNotes("Observacao ficticia");
         student.setImportantInformation("Informacao ficticia");

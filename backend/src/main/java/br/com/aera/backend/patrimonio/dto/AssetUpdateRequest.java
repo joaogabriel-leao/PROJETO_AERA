@@ -2,6 +2,8 @@ package br.com.aera.backend.patrimonio.dto;
 
 import br.com.aera.backend.patrimonio.domain.AssetCondition;
 import br.com.aera.backend.patrimonio.domain.AssetStatus;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -15,32 +17,38 @@ import java.time.LocalDate;
  * Os limites de tamanho (@Size) protegem contra entradas abusivas.</p>
  */
 public record AssetUpdateRequest(
-        @Size(max = 255, message = "O nome deve ter no maximo 255 caracteres.")
+        @Pattern(regexp = "(?s).*\\S.*", message = "Nome do item: não pode ficar em branco.")
+        @Size(max = 60, message = "Nome do item: máximo de 60 caracteres. Reduza o texto.")
         String name,
 
-        @Size(max = 255, message = "A categoria deve ter no maximo 255 caracteres.")
+        @Pattern(regexp = "(?s).*\\S.*", message = "Descrição: não pode ficar em branco.")
+        @Size(max = 255, message = "Descrição: máximo de 255 caracteres. Reduza o texto.")
+        String description,
+
+        @Size(max = 255, message = "Categoria: máximo de 255 caracteres. Reduza o texto.")
         String category,
 
-        @PositiveOrZero(message = "A quantidade nao pode ser negativa.")
+        @PositiveOrZero(message = "Quantidade inválida: não pode ser negativa.")
         Integer quantity,
 
-        @Size(max = 255, message = "A unidade deve ter no maximo 255 caracteres.")
+        @Size(max = 255, message = "Unidade: máximo de 255 caracteres. Reduza o texto.")
         String unit,
 
-        @Size(max = 255, message = "A localizacao deve ter no maximo 255 caracteres.")
+        @Size(max = 20, message = "Localização: máximo de 20 caracteres. Reduza o texto.")
         String location,
 
         AssetCondition condition,
         AssetStatus status,
         LocalDate acquisitionDate,
 
-        @PositiveOrZero(message = "O valor de aquisicao nao pode ser negativo.")
+        @PositiveOrZero(message = "Valor de aquisição inválido: não pode ser negativo.")
+        @Digits(integer = 13, fraction = 2, message = "Valor de aquisição inválido: use até 2 casas decimais e no máximo 13 dígitos inteiros. Exemplo: 1234.50.")
         BigDecimal acquisitionValue,
 
-        @Size(max = 255, message = "O fornecedor deve ter no maximo 255 caracteres.")
+        @Size(max = 60, message = "Fornecedor: máximo de 60 caracteres. Reduza o texto.")
         String supplier,
 
-        @Size(max = 2000, message = "As observacoes devem ter no maximo 2000 caracteres.")
+        @Size(max = 255, message = "Observações: máximo de 255 caracteres. Reduza o texto.")
         String notes
 ) {
 }

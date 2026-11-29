@@ -9,13 +9,7 @@ export const assetService = {
     return request<PageResult<Asset>>(`${endpoints.assets}${query.size ? `?${query}` : ''}`)
   },
   getById: (id: string) => request<Asset>(`${endpoints.assets}/${encodeURIComponent(id)}`),
-  create: ({ photo, ...input }: AssetInput) => {
-    if (!photo) return request<Asset>(endpoints.assets, { method: 'POST', body: input })
-    const formData = new FormData()
-    formData.append('data', new Blob([JSON.stringify(input)], { type: 'application/json' }))
-    formData.append('photo', photo)
-    return request<Asset>(endpoints.assets, { method: 'POST', body: formData })
-  },
+  create: (input: AssetInput) => request<Asset>(endpoints.assets, { method: 'POST', body: input }),
   update: (id: string, input: Partial<AssetInput>) => request<Asset>(`${endpoints.assets}/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }),
   delete: (id: string) => request<void>(`${endpoints.assets}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }

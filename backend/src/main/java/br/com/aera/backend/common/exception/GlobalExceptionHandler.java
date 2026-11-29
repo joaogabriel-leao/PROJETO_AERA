@@ -1,5 +1,6 @@
 package br.com.aera.backend.common.exception;
 
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -34,12 +35,21 @@ public class GlobalExceptionHandler {
     /** Falha de validacao dos DTOs (@Valid) -> 400 Bad Request. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
-        // Pega a primeira mensagem de erro de campo para exibir ao usuario.
+        // Junta todas as mensagens (uma por linha) para o usuario corrigir tudo de uma vez.
         String message = ex.getBindingResult().getFieldErrors().stream()
-                .findFirst()
                 .map(FieldError::getDefaultMessage)
-                .orElse("Dados invalidos na requisicao.");
+                .distinct()
+                .collect(Collectors.joining("\n"));
+        if (message.isBlank()) {
+            message = "Dados invalidos na requisicao.";
+        }
         return build(HttpStatus.BAD_REQUEST, message);
+    }
+
+    /** Regra de preenchimento violada (ex.: responsavel de menor de idade) -> 400. */
+    @ExceptionHandler(ValidationFailedException.class)
+    public ResponseEntity<ErrorResponse> handleValidationFailed(ValidationFailedException ex) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     /**

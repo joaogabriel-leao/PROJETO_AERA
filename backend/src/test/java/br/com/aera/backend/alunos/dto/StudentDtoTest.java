@@ -69,8 +69,8 @@ class StudentDtoTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"birthDate", "status"})
-    void deveExigirNascimentoESituacaoNoCadastro(String field) throws Exception {
+    @ValueSource(strings = {"birthDate", "status", "sex", "phone"})
+    void deveExigirCamposObrigatoriosNoCadastro(String field) throws Exception {
         ObjectNode payload = cadastroMinimo();
         payload.remove(field);
 
@@ -82,17 +82,17 @@ class StudentDtoTest {
     @Test
     void deveAceitarCamposOpcionaisSemImporFormatoDeDocumento() throws Exception {
         ObjectNode payload = cadastroMinimo();
-        payload.put("cpf", "CPF-FICTICIO");
-        payload.put("rg", "RG-FICTICIO");
-        payload.put("guardianCpf", "DOCUMENTO-FICTICIO");
-        payload.put("phone", "+00 (00) 00000-0000");
+        payload.put("cpf", "11122233344");
+        payload.put("rg", "123456789");
+        payload.put("guardianCpf", "55566677788");
+        payload.put("phone", "00000000000");
         payload.put("email", "aluno@example.invalid");
         payload.put("sex", "Prefiro nao informar");
 
         StudentCreateRequest request = mapper.treeToValue(payload, StudentCreateRequest.class);
 
         assertThat(validator.validate(request)).isEmpty();
-        assertThat(request.phone()).isEqualTo("+00 (00) 00000-0000");
+        assertThat(request.phone()).isEqualTo("00000000000");
     }
 
     @Test
@@ -145,7 +145,31 @@ class StudentDtoTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"fullName,255", "phone,30", "notes,2000", "importantInformation,2000"})
+    @CsvSource({"phone,12345", "phone,1234567890a", "phone,(11) 91234-5678", "whatsapp,123456789012",
+            "guardianPhone,1191234567", "guardianWhatsapp,abc", "cpf,123.456.789-01", "cpf,1234567890",
+            "guardianCpf,123456789012", "zipCode,88010-000", "zipCode,1234567", "rg,12@34", "rg,12.345.678-9", "rg,12345", "rg,123456789012"})
+    void deveRejeitarTelefoneCpfCepERgForaDoFormatoNosDoisContratos(String field, String value) throws Exception {
+        ObjectNode payload = cadastroMinimo().put(field, value);
+
+        assertThat(validator.validate(mapper.treeToValue(payload, StudentCreateRequest.class)))
+                .extracting(violation -> violation.getPropertyPath().toString()).contains(field);
+        assertThat(validator.validate(mapper.treeToValue(payload, StudentUpdateRequest.class)))
+                .extracting(violation -> violation.getPropertyPath().toString()).contains(field);
+    }
+
+    @Test
+    void deveAceitarTelefoneCpfCepERgNoFormatoCorreto() throws Exception {
+        ObjectNode payload = cadastroMinimo().put("phone", "11912345678").put("whatsapp", "11912345678")
+                .put("guardianPhone", "11912345678").put("guardianWhatsapp", "11912345678")
+                .put("cpf", "12345678901").put("guardianCpf", "12345678901")
+                .put("zipCode", "88010000").put("rg", "1234567890X");
+
+        assertThat(validator.validate(mapper.treeToValue(payload, StudentCreateRequest.class))).isEmpty();
+        assertThat(validator.validate(mapper.treeToValue(payload, StudentUpdateRequest.class))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"address,60", "neighborhood,20", "city,20", "guardianName,60", "classGroup,25", "fullName,65", "notes,255", "importantInformation,255"})
     void deveRespeitarLimitesDeArmazenamentoNosDoisContratos(String field, int limit) throws Exception {
         ObjectNode payload = cadastroMinimo().put(field, "x".repeat(limit));
 
@@ -178,9 +202,9 @@ class StudentDtoTest {
         Student student = alunoFicticio();
         JsonNode json = mapper.valueToTree(StudentDetailResponse.from(student));
 
-        assertThat(json.get("cpf").asText()).isEqualTo("CPF-FICTICIO");
-        assertThat(json.get("rg").asText()).isEqualTo("RG-FICTICIO");
-        assertThat(json.get("guardianCpf").asText()).isEqualTo("RESP-FICTICIO");
+        assertThat(json.get("cpf").asText()).isEqualTo("11122233344");
+        assertThat(json.get("rg").asText()).isEqualTo("123456789");
+        assertThat(json.get("guardianCpf").asText()).isEqualTo("55566677788");
         assertThat(json.get("address").asText()).isEqualTo("Endereco ficticio");
         assertThat(json.get("sex").asText()).isEqualTo("Prefiro nao informar");
         assertThat(json.get("importantInformation").asText()).isEqualTo("Informacao ficticia");
@@ -215,6 +239,8 @@ class StudentDtoTest {
         return mapper.createObjectNode()
                 .put("fullName", "Aluno ficticio")
                 .put("birthDate", "2010-06-15")
+                .put("sex", "Feminino")
+                .put("phone", "00000000000")
                 .put("status", "ATIVO");
     }
 
@@ -229,9 +255,9 @@ class StudentDtoTest {
         student.setPhone("00000000000");
         student.setGuardianName("Responsavel ficticio");
         student.setModality("Surf");
-        student.setCpf("CPF-FICTICIO");
-        student.setRg("RG-FICTICIO");
-        student.setGuardianCpf("RESP-FICTICIO");
+        student.setCpf("11122233344");
+        student.setRg("123456789");
+        student.setGuardianCpf("55566677788");
         student.setAddress("Endereco ficticio");
         student.setSex("Prefiro nao informar");
         student.setImportantInformation("Informacao ficticia");

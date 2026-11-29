@@ -83,23 +83,23 @@ class StudentControllerTest {
 
     @Test
     void deveConsultarDetalhePorUuidIncluindoDadosCadastrais() throws Exception {
-        JsonNode created = criar(payload().put("cpf", "CPF-FICTICIO").put("rg", "RG-FICTICIO")
+        JsonNode created = criar(payload().put("cpf", "11122233344").put("rg", "123456789")
                 .put("guardianName", "Responsavel ficticio").put("sex", "Prefiro nao informar"));
 
         mockMvc.perform(get("/api/alunos/{id}", created.get("id").asText()).contextPath("/api"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(created.get("id").asText()))
                 .andExpect(jsonPath("$.fullName").value("Aluno ficticio"))
-                .andExpect(jsonPath("$.cpf").value("CPF-FICTICIO"))
-                .andExpect(jsonPath("$.rg").value("RG-FICTICIO"))
+                .andExpect(jsonPath("$.cpf").value("11122233344"))
+                .andExpect(jsonPath("$.rg").value("123456789"))
                 .andExpect(jsonPath("$.sex").value("Prefiro nao informar"))
                 .andExpect(jsonPath("$.guardianName").value("Responsavel ficticio"));
     }
 
     @Test
     void deveListarComPaginacaoSemExporDocumentosOuInformacoesSensiveis() throws Exception {
-        criar(payload().put("cpf", "CPF-FICTICIO").put("rg", "RG-FICTICIO")
-                .put("guardianCpf", "RESP-FICTICIO").put("notes", "Observacao ficticia")
+        criar(payload().put("cpf", "11122233344").put("rg", "123456789")
+                .put("guardianCpf", "55566677788").put("notes", "Observacao ficticia")
                 .put("importantInformation", "Informacao ficticia").put("email", "aluno@example.invalid"));
         criar(payload());
 
@@ -173,7 +173,7 @@ class StudentControllerTest {
 
     @Test
     void deveAtualizarParcialmentePreservandoCamposNaoEnviadosETecnicos() throws Exception {
-        JsonNode created = criar(payload().put("cpf", "CPF-FICTICIO").put("phone", "00000000000"));
+        JsonNode created = criar(payload().put("cpf", "11122233344").put("phone", "00000000000"));
         String id = created.get("id").asText();
         JsonNode before = mapper.readTree(mockMvc.perform(get("/api/alunos/{id}", id).contextPath("/api"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -183,7 +183,7 @@ class StudentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fullName").value("Nome ficticio atualizado"))
                 .andExpect(jsonPath("$.phone").value("00000000000"))
-                .andExpect(jsonPath("$.cpf").value("CPF-FICTICIO"))
+                .andExpect(jsonPath("$.cpf").value("11122233344"))
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.code").value(before.get("code").asText()))
                 .andExpect(jsonPath("$.createdAt").value(before.get("createdAt").asText()));
@@ -191,17 +191,17 @@ class StudentControllerTest {
 
     @Test
     void deveLimparCamposOpcionaisExplicitamenteEPreservarNullOmitido() throws Exception {
-        JsonNode created = criar(payload().put("phone", "00000000000").put("cpf", "CPF-FICTICIO")
+        JsonNode created = criar(payload().put("phone", "00000000000").put("cpf", "11122233344")
                 .put("startDate", "2026-01-10"));
         String id = created.get("id").asText();
 
         mockMvc.perform(patch("/api/alunos/{id}", id).contextPath("/api")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"clearFields\":[\"phone\",\"startDate\"],\"cpf\":null}"))
+                        .content("{\"clearFields\":[\"rg\",\"startDate\"],\"cpf\":null}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.phone").isEmpty())
+                .andExpect(jsonPath("$.rg").isEmpty())
                 .andExpect(jsonPath("$.startDate").isEmpty())
-                .andExpect(jsonPath("$.cpf").value("CPF-FICTICIO"));
+                .andExpect(jsonPath("$.cpf").value("11122233344"));
     }
 
     @Test
@@ -219,7 +219,7 @@ class StudentControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"fullName", "birthDate", "status"})
+    @ValueSource(strings = {"fullName", "birthDate", "status", "sex", "phone"})
     void deveRetornar400QuandoFaltaCampoObrigatorio(String field) throws Exception {
         ObjectNode input = payload();
         input.remove(field);
@@ -231,6 +231,43 @@ class StudentControllerTest {
                 .andExpect(jsonPath("$.message").isString())
                 .andExpect(jsonPath("$.timestamp").isString());
         assertThat(repository.count()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"guardianName", "guardianPhone"})
+    void deveExplicarQueResponsavelEObrigatorioParaMenorDeIdade(String field) throws Exception {
+        ObjectNode input = payload();
+        input.remove(field);
+        String esperado = field.equals("guardianName") ? "nome do responsável" : "telefone do responsável";
+
+        mockMvc.perform(post("/api/alunos").contextPath("/api")
+                        .contentType(MediaType.APPLICATION_JSON).content(input.toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("menor de idade")))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString(esperado)));
+        assertThat(repository.count()).isZero();
+    }
+
+    @Test
+    void deveAceitarAdultoSemResponsavel() throws Exception {
+        ObjectNode input = payload().put("birthDate", "1990-01-01");
+        input.remove("guardianName");
+        input.remove("guardianPhone");
+
+        criar(input);
+    }
+
+    @Test
+    void deveListarTodasAsMensagensQuandoFaltamVariosCamposObrigatorios() throws Exception {
+        ObjectNode input = payload();
+        input.remove("sex");
+        input.remove("phone");
+
+        mockMvc.perform(post("/api/alunos").contextPath("/api")
+                        .contentType(MediaType.APPLICATION_JSON).content(input.toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Sexo")))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Telefone de contato")));
     }
 
     @ParameterizedTest
@@ -374,6 +411,8 @@ class StudentControllerTest {
 
     private ObjectNode payload() {
         return mapper.createObjectNode().put("fullName", "Aluno ficticio")
-                .put("birthDate", "2010-06-15").put("status", "ATIVO");
+                .put("birthDate", "2010-06-15").put("status", "ATIVO")
+                .put("sex", "Feminino").put("phone", "00000000000")
+                .put("guardianName", "Responsavel ficticio").put("guardianPhone", "00000000001");
     }
 }

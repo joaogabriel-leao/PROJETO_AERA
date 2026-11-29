@@ -10,10 +10,13 @@ import br.com.aera.backend.alunos.dto.StudentSummaryResponse;
 import br.com.aera.backend.alunos.dto.StudentUpdateRequest;
 import br.com.aera.backend.alunos.repository.StudentRepository;
 import br.com.aera.backend.common.exception.ResourceNotFoundException;
+import br.com.aera.backend.common.exception.ValidationFailedException;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +43,7 @@ public class StudentService {
 
     private static final int MAX_PAGE_SIZE = 100;
     private static final long NEW_STUDENT_DAYS = 30;
+    private static final int ADULT_AGE = 18;
 
     private static final Set<String> OPTIONAL_FIELDS = Set.of(
             "sex",
@@ -73,6 +77,7 @@ public class StudentService {
     /** UUID e data de cadastro sao gerados pelo JPA e pelo callback da entidade. */
     @Transactional
     public StudentDetailResponse create(@NotNull @Valid StudentCreateRequest request) {
+        validateGuardianForMinor(request.birthDate(), request.guardianName(), request.guardianPhone());
         Student student = new Student();
         student.setCode("ALU-" + UUID.randomUUID());
         student.setFullName(normalize(request.fullName()));
@@ -191,6 +196,7 @@ public class StudentService {
                 value -> student.setNotes(normalize(value)));
         applyOptional("importantInformation", request.importantInformation(), clearFields,
                 value -> student.setImportantInformation(normalize(value)));
+        validateRequiredAfterUpdate(student);
         return StudentDetailResponse.from(repository.saveAndFlush(student));
     }
 
@@ -217,6 +223,53 @@ public class StudentService {
     public void delete(@NotNull UUID id) {
         repository.delete(findOrThrow(id));
         repository.flush();
+    }
+
+    /**
+     * Valida o estado final do aluno apos a edicao. Cobre o caso de a edicao
+     * apagar um campo obrigatorio (texto vazio) ou de o aluno ser menor de idade.
+     * Lancar aqui antes do save desfaz a transacao, sem gravar nada.
+     */
+    private void validateRequiredAfterUpdate(Student student) {
+        List<String> errors = new ArrayList<>();
+        if (student.getSex() == null) {
+            errors.add("Sexo: campo obrigatório. Selecione uma das opções.");
+        }
+        if (student.getPhone() == null) {
+            errors.add("Telefone de contato: campo obrigatório. Informe um telefone para contato com o aluno.");
+        }
+        errors.addAll(guardianErrors(
+                student.getBirthDate(), student.getGuardianName(), student.getGuardianPhone()));
+        if (!errors.isEmpty()) {
+            throw new ValidationFailedException(String.join("\n", errors));
+        }
+    }
+
+    private void validateGuardianForMinor(LocalDate birthDate, String guardianName, String guardianPhone) {
+        List<String> errors = guardianErrors(birthDate, guardianName, guardianPhone);
+        if (!errors.isEmpty()) {
+            throw new ValidationFailedException(String.join("\n", errors));
+        }
+    }
+
+    /** Menor de 18 anos exige nome e telefone do responsavel. */
+    private List<String> guardianErrors(LocalDate birthDate, String guardianName, String guardianPhone) {
+        List<String> errors = new ArrayList<>();
+        if (birthDate == null) {
+            return errors;
+        }
+        int age = Period.between(birthDate, LocalDate.now()).getYears();
+        if (age >= ADULT_AGE) {
+            return errors;
+        }
+        String prefix = "O aluno é menor de idade (" + age + " anos), por isso ";
+        if (normalize(guardianName) == null) {
+            errors.add(prefix + "o nome do responsável é obrigatório. Preencha \"Nome do responsável\".");
+        }
+        if (normalize(guardianPhone) == null) {
+            errors.add(prefix + "o telefone do responsável é obrigatório. Preencha o \"Telefone\" na seção Responsável.");
+        }
+        return errors;
     }
 
     private Student findOrThrow(UUID id) {
