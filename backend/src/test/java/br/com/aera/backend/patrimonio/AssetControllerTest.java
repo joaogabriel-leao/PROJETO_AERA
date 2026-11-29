@@ -52,12 +52,12 @@ class AssetControllerTest {
         return """
                 {
                   "name": "%s",
-                  "category": "%s",
+                  "description": "Descricao do item", "category": "%s",
                   "quantity": 10,
                   "unit": "Unidade",
                   "location": "Deposito",
                   "condition": "NOVO",
-                  "status": "%s",
+                  "status": "%s", "acquisitionDate": "2024-01-10",
                   "acquisitionValue": 199.90
                 }
                 """.formatted(name, category, status);
@@ -161,8 +161,8 @@ class AssetControllerTest {
         mockMvc.perform(post("/patrimonio")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                { "category": "Movel", "quantity": 1, "unit": "Unidade",
-                                  "location": "Sala", "condition": "NOVO", "status": "DISPONIVEL" }
+                                { "description": "Descricao do item", "category": "Movel", "quantity": 1, "unit": "Unidade",
+                                  "location": "Sala", "condition": "NOVO", "status": "DISPONIVEL", "acquisitionDate": "2024-01-10" }
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status", is(400)))
@@ -170,13 +170,87 @@ class AssetControllerTest {
     }
 
     @Test
+    void deveGravarFornecedorEObservacoesEmBrancoComoNulo() throws Exception {
+        mockMvc.perform(post("/patrimonio")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "name": "Item", "description": "Descricao", "category": "Movel", "quantity": 1,
+                                  "unit": "Unidade", "condition": "NOVO", "status": "DISPONIVEL", "acquisitionDate": "2024-01-10",
+                                  "supplier": "   ", "notes": "" }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.supplier").doesNotExist())
+                .andExpect(jsonPath("$.notes").doesNotExist());
+    }
+
+    @Test
+    void deveExigirDataDeAquisicao() throws Exception {
+        mockMvc.perform(post("/patrimonio")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "name": "Item", "description": "Descricao", "category": "Movel", "quantity": 1,
+                                  "unit": "Unidade", "condition": "NOVO", "status": "DISPONIVEL" }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Data de aquisição: campo obrigatório")));
+    }
+
+    @Test
+    void deveExplicarQueDescricaoEObrigatoria() throws Exception {
+        mockMvc.perform(post("/patrimonio")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "name": "Item", "category": "Movel", "quantity": 1, "unit": "Unidade",
+                                  "condition": "NOVO", "status": "DISPONIVEL", "acquisitionDate": "2024-01-10" }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Descrição: campo obrigatório")));
+    }
+
+    @Test
+    void deveExplicarTodosOsCamposObrigatoriosFaltantes() throws Exception {
+        mockMvc.perform(post("/patrimonio")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "category": "Movel", "unit": "Unidade", "condition": "NOVO", "status": "DISPONIVEL", "acquisitionDate": "2024-01-10" }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Nome do item: campo obrigatório")))
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Descrição: campo obrigatório")))
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Quantidade: campo obrigatório")));
+    }
+
+    @Test
+    void deveCriarItemSemLocalizacao() throws Exception {
+        mockMvc.perform(post("/patrimonio")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "name": "Item", "description": "Descricao", "category": "Movel", "quantity": 1,
+                                  "unit": "Unidade", "condition": "NOVO", "status": "DISPONIVEL", "acquisitionDate": "2024-01-10" }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.location").doesNotExist());
+    }
+
+    @Test
+    void deveRejeitarEdicaoQueDeixaNomeOuDescricaoEmBranco() throws Exception {
+        String id = criarEObterId(payloadCompleto("Projetor", "Eletronico", "DISPONIVEL"));
+
+        mockMvc.perform(patch("/patrimonio/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"  \", \"description\": \"\" }"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Nome do item")))
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Descrição")));
+    }
+
+    @Test
     void deveRejeitarCodigoDuplicado() throws Exception {
         String comCodigo = """
                 {
                   "code": "PAT-9999",
-                  "name": "Item X", "category": "Movel", "quantity": 1,
+                  "name": "Item X", "description": "Descricao do item", "category": "Movel", "quantity": 1,
                   "unit": "Unidade", "location": "Sala",
-                  "condition": "NOVO", "status": "DISPONIVEL"
+                  "condition": "NOVO", "status": "DISPONIVEL", "acquisitionDate": "2024-01-10"
                 }
                 """;
         criarItem(comCodigo);
@@ -219,8 +293,8 @@ class AssetControllerTest {
         mockMvc.perform(post("/patrimonio")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                { "name": "E", "category": "Movel", "quantity": 1, "unit": "Unidade",
-                                  "location": "Sala", "condition": "DANIFICADO", "status": "BAIXADO" }
+                                { "name": "E", "description": "Descricao do item", "category": "Movel", "quantity": 1, "unit": "Unidade",
+                                  "location": "Sala", "condition": "DANIFICADO", "status": "BAIXADO", "acquisitionDate": "2024-01-10" }
                                 """))
                 .andExpect(status().isCreated());
 
@@ -257,11 +331,32 @@ class AssetControllerTest {
     }
 
     @Test
+    void deveRespeitarLimitesDeNomeLocalizacaoEFornecedor() throws Exception {
+        String base = """
+                { "description": "Descricao", "category": "Movel", "quantity": 1, "unit": "Unidade",
+                  "condition": "NOVO", "status": "DISPONIVEL", "acquisitionDate": "2024-01-10",
+                  "name": "%s", "location": "%s", "supplier": "%s" }
+                """;
+        mockMvc.perform(post("/patrimonio").contentType(MediaType.APPLICATION_JSON)
+                        .content(base.formatted("n".repeat(61), "Sala", "F")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Nome do item: máximo de 60")));
+        mockMvc.perform(post("/patrimonio").contentType(MediaType.APPLICATION_JSON)
+                        .content(base.formatted("Item", "l".repeat(21), "F")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Localização: máximo de 20")));
+        mockMvc.perform(post("/patrimonio").contentType(MediaType.APPLICATION_JSON)
+                        .content(base.formatted("Item", "Sala", "f".repeat(61))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("Fornecedor: máximo de 60")));
+    }
+
+    @Test
     void deveRejeitarNomeMuitoLongo() throws Exception {
         String nomeGigante = "x".repeat(300); // acima do limite de 255
         String payload = """
-                { "name": "%s", "category": "Movel", "quantity": 1, "unit": "Unidade",
-                  "location": "Sala", "condition": "NOVO", "status": "DISPONIVEL" }
+                { "name": "%s", "description": "Descricao do item", "category": "Movel", "quantity": 1, "unit": "Unidade",
+                  "location": "Sala", "condition": "NOVO", "status": "DISPONIVEL", "acquisitionDate": "2024-01-10" }
                 """.formatted(nomeGigante);
 
         mockMvc.perform(post("/patrimonio")

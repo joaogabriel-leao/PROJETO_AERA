@@ -60,21 +60,22 @@ public class AssetService {
         if (code == null) {
             code = generateNextCode();
         } else if (repository.existsByCode(code)) {
-            throw new IllegalArgumentException("Ja existe um item com o codigo '" + code + "'.");
+            throw new IllegalArgumentException("Código duplicado: já existe um item com o código '" + code + "'. Informe outro código ou deixe em branco para gerar automaticamente.");
         }
         asset.setCode(code);
 
-        asset.setName(request.name());
+        asset.setName(request.name().strip());
+        asset.setDescription(request.description().strip());
         asset.setCategory(request.category());
         asset.setQuantity(request.quantity());
         asset.setUnit(request.unit());
-        asset.setLocation(request.location());
+        asset.setLocation(normalize(request.location()));
         asset.setCondition(request.condition());
         asset.setStatus(request.status());
         asset.setAcquisitionDate(request.acquisitionDate());
         asset.setAcquisitionValue(request.acquisitionValue());
-        asset.setSupplier(request.supplier());
-        asset.setNotes(request.notes());
+        asset.setSupplier(normalize(request.supplier()));
+        asset.setNotes(normalize(request.notes()));
 
         return AssetResponse.from(repository.save(asset));
     }
@@ -129,6 +130,9 @@ public class AssetService {
         if (request.name() != null) {
             asset.setName(request.name());
         }
+        if (request.description() != null) {
+            asset.setDescription(request.description().strip());
+        }
         if (request.category() != null) {
             asset.setCategory(request.category());
         }
@@ -139,7 +143,7 @@ public class AssetService {
             asset.setUnit(request.unit());
         }
         if (request.location() != null) {
-            asset.setLocation(request.location());
+            asset.setLocation(normalize(request.location()));
         }
         if (request.condition() != null) {
             asset.setCondition(request.condition());
@@ -154,10 +158,10 @@ public class AssetService {
             asset.setAcquisitionValue(request.acquisitionValue());
         }
         if (request.supplier() != null) {
-            asset.setSupplier(request.supplier());
+            asset.setSupplier(normalize(request.supplier()));
         }
         if (request.notes() != null) {
-            asset.setNotes(request.notes());
+            asset.setNotes(normalize(request.notes()));
         }
 
         return AssetResponse.from(repository.save(asset));

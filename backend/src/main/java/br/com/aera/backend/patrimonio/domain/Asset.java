@@ -30,12 +30,16 @@ public class Asset {
     private String code;
 
     /** Nome do item. Obrigatorio. */
-    @Column(nullable = false)
+    @Column(nullable = false, length = 60)
     private String name;
 
     /** Categoria, ex.: "Equipamento esportivo", "Movel", "Eletronico". */
     @Column(nullable = false)
     private String category;
+
+    /** Descricao do item (obrigatoria na API; coluna aceita nulo para nao quebrar bancos ja existentes). */
+    @Column
+    private String description;
 
     /** Quantidade em estoque. */
     @Column(nullable = false)
@@ -46,7 +50,7 @@ public class Asset {
     private String unit;
 
     /** Localizacao fisica do item. */
-    @Column(nullable = false)
+    @Column(length = 20)
     private String location;
 
     /** Estado de conservacao (armazenado como texto). */
@@ -59,8 +63,8 @@ public class Asset {
     @Column(nullable = false, length = 20)
     private AssetStatus status;
 
-    /** Data de aquisicao (opcional). */
-    @Column
+    /** Data de aquisicao (obrigatoria na criacao, validada no DTO). */
+    @Column(nullable = false)
     private LocalDate acquisitionDate;
 
     /** Valor de aquisicao (opcional). BigDecimal para evitar erros com dinheiro. */
@@ -68,11 +72,11 @@ public class Asset {
     private BigDecimal acquisitionValue;
 
     /** Fornecedor (opcional). */
-    @Column
+    @Column(length = 60)
     private String supplier;
 
     /** Observacoes livres (opcional). */
-    @Column(length = 2000)
+    @Column(length = 255)
     private String notes;
 
     /** Construtor vazio exigido pelo JPA/Hibernate. */
@@ -127,6 +131,14 @@ public class Asset {
 
     public void setUnit(String unit) {
         this.unit = unit;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public String getLocation() {
