@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Breadcrumb, Button, DataTable, EmptyState, Field, FormSection, PageHeader, StatusBadge, SuccessText } from '../../components/common'
+import { useAuth } from '../../hooks/useAuth'
 import { useFlashMessage } from '../../hooks/useFlashMessage'
 import { studentService, ApiError } from '../../services'
 import type { Student, StudentDetail, StudentInput, StudentStatus, StudentUpdateInput } from '../../types'
@@ -157,6 +158,8 @@ function DeleteCard({ student, deleting, onCancel, onConfirm }: { student: Pick<
 }
 
 export function StudentsList() {
+  // Esconde acoes de escrita para perfis somente leitura (o backend tambem bloqueia).
+  const canEdit = useAuth().can('alunos:editar')
   const [students, setStudents] = useState<Student[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -228,7 +231,7 @@ export function StudentsList() {
     }
   }
 
-  const newStudentLink = (label: string) => <Link className="button button-primary" to="/alunos/novo"><Plus size={17} />{label}</Link>
+  const newStudentLink = (label: string) => canEdit ? <Link className="button button-primary" to="/alunos/novo"><Plus size={17} />{label}</Link> : undefined
   const hasFilters = Boolean(search || statusFilter || modalityFilter)
 
   return (
@@ -295,8 +298,10 @@ export function StudentsList() {
                   <td>{formatDate(student.createdAt)}</td>
                   <td>
                     <Link className="icon-button" to={`/alunos/${student.id}`} aria-label={`Ver detalhes de ${student.fullName}`}><Eye size={18} /></Link>
-                    <Link className="icon-button" to={`/alunos/${student.id}/editar`} aria-label={`Editar ${student.fullName}`}><Pencil size={18} /></Link>
-                    <button className="icon-button" type="button" aria-label={`Excluir ${student.fullName}`} onClick={() => setToDelete(student)}><Trash2 size={18} /></button>
+                    {canEdit && <>
+                      <Link className="icon-button" to={`/alunos/${student.id}/editar`} aria-label={`Editar ${student.fullName}`}><Pencil size={18} /></Link>
+                      <button className="icon-button" type="button" aria-label={`Excluir ${student.fullName}`} onClick={() => setToDelete(student)}><Trash2 size={18} /></button>
+                    </>}
                   </td>
                 </tr>
               ))
@@ -484,6 +489,7 @@ function DetailList({ items }: { items: [string, ReactNode, boolean?][] }) {
 
 export function StudentDetails() {
   const { id } = useParams<{ id: string }>()
+  const canEdit = useAuth().can('alunos:editar')
   const navigate = useNavigate()
 
   const [student, setStudent] = useState<StudentDetail | null>(null)
@@ -556,13 +562,13 @@ export function StudentDetails() {
           <h1>{student.fullName}</h1>
           <p><StatusBadge tone={student.status === 'ATIVO' ? 'success' : 'neutral'}>{STATUS_LABELS[student.status]}</StatusBadge></p>
         </div>
-        <div className="detail-actions">
+        {canEdit && <div className="detail-actions">
           <Button variant="secondary" onClick={handleToggleStatus} disabled={changingStatus}>
             <Power size={18} />{changingStatus ? 'Salvando...' : student.status === 'ATIVO' ? 'Inativar' : 'Reativar'}
           </Button>
           <Link className="button button-secondary" to={`/alunos/${student.id}/editar`}><Pencil size={18} />Editar</Link>
           <Button variant="ghost" onClick={() => setConfirmingDelete(true)}><Trash2 size={18} />Excluir</Button>
-        </div>
+        </div>}
       </section>
 
       {successMessage && <SuccessText>{successMessage}</SuccessText>}

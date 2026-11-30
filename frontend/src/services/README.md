@@ -4,11 +4,13 @@ Os serviços deste diretório centralizam a comunicação com o backend Spring B
 
 ## Configuração
 
-Copie `.env.example` para `.env.local` e informe a URL base da API:
+Copie `.env.example` para `.env` e mantenha a URL base como `/api` (o proxy do Vite repassa para o backend):
 
 ```env
-VITE_API_BASE_URL=http://localhost:8080/api
+VITE_API_BASE_URL=/api
 ```
+
+`http.ts` envia o cookie de sessão (`credentials: 'include'`), busca e envia o token CSRF nas escritas e avisa o `AuthContext` (`hooks/useAuth.tsx`) quando a API responde 401, o que leva o usuário de volta ao login.
 
 ## Contrato inicial
 
