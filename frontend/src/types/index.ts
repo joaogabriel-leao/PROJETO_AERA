@@ -103,3 +103,22 @@ export type DashboardSummary = {
   assets: { total: number; available: number; inUse: number; maintenance: number; damaged: number }
   financial: { income: number; expenses: number; balance: number }
 }
+
+export type UserRole = 'ADMIN' | 'SECRETARIA' | 'FINANCEIRO'
+
+export type CurrentUser = {
+  id: string
+  name: string
+  email: string
+  role: UserRole
+  mustChangePassword: boolean
+}
+
+export type AppUser = CurrentUser & {
+  active: boolean
+  createdAt: string
+  lastLoginAt?: string | null
+}
+
+export type AppUserInput = { name: string; email: string; role: UserRole; temporaryPassword: string }
+export type AppUserUpdateInput = { name?: string; role?: UserRole; active?: boolean }

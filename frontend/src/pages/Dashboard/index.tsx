@@ -2,6 +2,7 @@ import { Archive, ArrowDownRight, ArrowUpRight, GraduationCap, Landmark, WalletC
 import { useEffect, useState } from 'react'
 import { ChartCard, EmptyState, PageHeader } from '../../components/common'
 import { StatCard } from '../../components/dashboard/StatCard'
+import { useAuth } from '../../hooks/useAuth'
 import { assetService, studentService } from '../../services'
 import type { AssetSummary, StudentSummary } from '../../types'
 
@@ -21,11 +22,14 @@ export default function Dashboard() {
       .catch(() => setStudents(null))
   }, [])
 
+  // So busca o resumo do patrimonio se o perfil tiver acesso (evita 403 a toa).
+  const canSeeAssets = useAuth().can('patrimonio:ler')
   useEffect(() => {
+    if (!canSeeAssets) return
     assetService.summary()
       .then(setAssets)
       .catch(() => setAssets(null)) // falha silenciosa: mantem os "--"
-  }, [])
+  }, [canSeeAssets])
 
   // Helper: mostra o numero ou "--" enquanto nao ha dados.
   const show = (value: number | undefined) => (value === undefined ? '--' : String(value))
