@@ -1,5 +1,7 @@
 package br.com.aera.backend.patrimonio;
 
+import br.com.aera.backend.support.AuthenticatedAdminMockMvc;
+import org.springframework.context.annotation.Import;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -31,6 +33,7 @@ import org.springframework.test.web.servlet.MvcResult;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AuthenticatedAdminMockMvc.class)
 class AssetControllerTest {
 
     @Autowired

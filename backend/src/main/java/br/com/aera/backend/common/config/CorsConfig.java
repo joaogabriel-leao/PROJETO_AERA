@@ -1,40 +1,51 @@
 package br.com.aera.backend.common.config;
 
+import java.util.Arrays;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Configuracao de CORS (Cross-Origin Resource Sharing).
  *
- * <p>O frontend (Vite) e o backend rodam em origens diferentes (portas
- * diferentes), e o navegador bloqueia essas chamadas por padrao. Aqui
- * liberamos explicitamente as origens permitidas e os metodos usados.</p>
+ * <p>Aplicada pelo Spring Security ({@code SecurityConfig}), antes da
+ * autenticacao, para que o preflight (OPTIONS) do navegador funcione.</p>
  *
- * <p>As origens permitidas sao lidas da propriedade
- * {@code app.cors.allowed-origins}, que varia por ambiente:
- * em dev aponta para o localhost; em producao, para o dominio real
- * (definido por variavel de ambiente). Assim, nao ficam fixas no codigo.</p>
+ * <p>Como o login usa cookie de sessao, {@code allowCredentials(true)} e
+ * necessario quando o frontend roda em outra origem. Isso so e seguro com
+ * origens EXPLICITAS: nunca use "*" em {@code app.cors.allowed-origins}.
+ * Em dev, o proxy do Vite deixa frontend e API na mesma origem e o CORS
+ * nem entra em acao; ele fica para quem aponta o frontend direto para :8080.</p>
  */
 @Configuration
-public class CorsConfig implements WebMvcConfigurer {
+public class CorsConfig {
 
-    private final String[] allowedOrigins;
+    private final List<String> allowedOrigins;
 
-    public CorsConfig(
-            @Value("${app.cors.allowed-origins:http://localhost:5173}") String allowedOrigins) {
-        // A propriedade vem como lista separada por virgula; quebramos em array.
-        this.allowedOrigins = allowedOrigins.split("\\s*,\\s*");
+    public CorsConfig(@Value("${app.cors.allowed-origins:http://localhost:5173}") String allowedOrigins) {
+        this.allowedOrigins = Arrays.stream(allowedOrigins.split("\\s*,\\s*"))
+                .filter(origin -> !origin.isBlank())
+                .toList();
+        if (this.allowedOrigins.contains("*")) {
+            throw new IllegalStateException("app.cors.allowed-origins nao pode conter '*' com cookies de sessao.");
+        }
     }
 
-    @Override
-    public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/**")
-                .allowedOrigins(allowedOrigins)
-                .allowedMethods("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS")
-                .allowedHeaders("*");
-        // allowCredentials foi removido: o frontend nao usa cookies/credenciais,
-        // entao manter true so ampliaria a superficie de risco sem necessidade.
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(allowedOrigins);
+        config.setAllowedMethods(List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Content-Type", "Accept", "X-XSRF-TOKEN"));
+        config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
     }
 }

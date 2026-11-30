@@ -37,9 +37,9 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * Validacao/formato invalido retorna 400, aluno ausente 404 e conflito de
  * persistencia 409. A listagem nao expoe documentos ou observacoes.</p>
  *
- * <p>BLOQUEADOR DE PRODUCAO: a aplicacao ainda nao possui autenticacao nem
- * autorizacao. Nao utilizar dados pessoais reais em producao antes de
- * implementar o controle de acesso. A exclusao (DELETE) e definitiva.</p>
+ * <p>Acesso: leitura para ADMIN, SECRETARIA e FINANCEIRO; escrita apenas
+ * para ADMIN e SECRETARIA (regras em SecurityConfig). A exclusao (DELETE)
+ * e definitiva.</p>
  */
 @RestController
 @RequestMapping("/alunos")

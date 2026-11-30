@@ -1,5 +1,7 @@
 package br.com.aera.backend.alunos.controller;
 
+import br.com.aera.backend.support.AuthenticatedAdminMockMvc;
+import org.springframework.context.annotation.Import;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -33,6 +35,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** Exercita o context-path /api e o fluxo HTTP ate o banco H2, sem mocks de service. */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AuthenticatedAdminMockMvc.class)
 class StudentControllerTest {
 
     @Autowired
