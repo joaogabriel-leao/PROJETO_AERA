@@ -89,6 +89,16 @@ public class UserService {
             user.setName(request.name().trim());
         }
         boolean securityChanged = false;
+        if (request.email() != null) {
+            String email = EmailNormalizer.normalize(request.email());
+            if (!email.equals(user.getEmail())) {
+                if (repository.existsByEmail(email)) {
+                    throw new IllegalArgumentException("Ja existe um usuario com este e-mail.");
+                }
+                user.setEmail(email);
+                securityChanged = true;
+            }
+        }
         if (request.role() != null && request.role() != user.getRole()) {
             user.setRole(request.role());
             securityChanged = true;

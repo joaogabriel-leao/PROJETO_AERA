@@ -12,8 +12,6 @@ export type PageResult<T> = {
 export type StudentStatus = 'ATIVO' | 'INATIVO'
 export type AssetCondition = 'NOVO' | 'BOM' | 'REGULAR' | 'NECESSITA_MANUTENCAO' | 'DANIFICADO' | 'INUTILIZADO'
 export type AssetStatus = 'DISPONIVEL' | 'EM_USO' | 'EMPRESTADO' | 'EM_MANUTENCAO' | 'BAIXADO'
-export type TransactionType = 'ENTRADA' | 'SAIDA'
-export type TransactionStatus = 'PENDENTE' | 'CONFIRMADA' | 'CANCELADA'
 
 export type Student = {
   id: string
@@ -81,30 +79,14 @@ export type AssetSummary = {
   damaged: number
 }
 
-export type FinancialTransaction = {
-  id: string
-  date: string
-  description: string
-  category?: string
-  type: TransactionType
-  paymentMethod?: string
-  value: number
-  status: TransactionStatus
-  responsible?: string
-  notes?: string
-}
-
-export type FinancialTransactionInput = Omit<FinancialTransaction, 'id' | 'status'> & { attachment?: File }
-
 export type StudentSummary = DashboardSummary['students']
 
 export type DashboardSummary = {
   students: { total: number; active: number; inactive: number; new: number }
   assets: { total: number; available: number; inUse: number; maintenance: number; damaged: number }
-  financial: { income: number; expenses: number; balance: number }
 }
 
-export type UserRole = 'ADMIN' | 'SECRETARIA' | 'FINANCEIRO'
+export type UserRole = 'ADMIN' | 'SECRETARIA'
 
 export type CurrentUser = {
   id: string
@@ -121,4 +103,10 @@ export type AppUser = CurrentUser & {
 }
 
 export type AppUserInput = { name: string; email: string; role: UserRole; temporaryPassword: string }
-export type AppUserUpdateInput = { name?: string; role?: UserRole; active?: boolean }
+export type AppUserUpdateInput = { name?: string; email?: string; role?: UserRole; active?: boolean }
+
+/** Dados da instituicao devolvidos por GET /instituicao. Campos vazios chegam como null. */
+export type Institution = { name: string | null; cnpj: string | null; phone: string | null; email: string | null; address: string | null }
+
+/** Formulario da tela: todos os campos como texto; o backend trata vazio como nulo. */
+export type InstitutionInput = { name: string; cnpj: string; phone: string; email: string; address: string }

@@ -1,6 +1,6 @@
 import type { Asset, AssetInput, AssetSummary, PageResult } from '../types'
 import { endpoints } from './endpoints'
-import { request } from './http'
+import { download, request } from './http'
 
 export const assetService = {
   summary: () => request<AssetSummary>(`${endpoints.assets}/resumo`),
@@ -12,4 +12,5 @@ export const assetService = {
   create: (input: AssetInput) => request<Asset>(endpoints.assets, { method: 'POST', body: input }),
   update: (id: string, input: Partial<AssetInput>) => request<Asset>(`${endpoints.assets}/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }),
   delete: (id: string) => request<void>(`${endpoints.assets}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  exportPlanilha: () => download(`${endpoints.assets}/relatorio`, `patrimonio-${new Date().toISOString().slice(0, 10)}.xlsx`),
 }

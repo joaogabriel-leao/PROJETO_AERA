@@ -164,16 +164,16 @@ class AuthFlowTest {
         String id = repository.findByEmail(SEC_EMAIL).orElseThrow().getId().toString();
 
         mockMvc.perform(withCsrf(patch("/api/usuarios/" + id), admin, csrfToken(admin))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"FINANCEIRO\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ADMIN\"}"))
                 .andExpect(status().isOk());
 
         // A sessao antiga (com perfil SECRETARIA) e derrubada.
         mockMvc.perform(get("/api/patrimonio").contextPath("/api").session(secretaria))
                 .andExpect(status().isUnauthorized());
-        // Ao logar de novo, ja vale o perfil FINANCEIRO.
+        // Ao logar de novo, ja vale o perfil ADMIN (acesso a /usuarios).
         MockHttpSession novaSessao = logado(SEC_EMAIL, SEC_PASSWORD);
-        mockMvc.perform(get("/api/patrimonio").contextPath("/api").session(novaSessao))
-                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/usuarios").contextPath("/api").session(novaSessao))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -226,6 +226,46 @@ class AuthFlowTest {
         mockMvc.perform(withCsrf(patch("/api/usuarios/" + id), admin, csrfToken(admin))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void editarEmailDerrubaSessaoEPermiteLoginComONovoEmail() throws Exception {
+        MockHttpSession admin = logado(ADMIN_EMAIL, ADMIN_PASSWORD);
+        MockHttpSession secretaria = logado(SEC_EMAIL, SEC_PASSWORD);
+        String id = repository.findByEmail(SEC_EMAIL).orElseThrow().getId().toString();
+
+        mockMvc.perform(withCsrf(patch("/api/usuarios/" + id), admin, csrfToken(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", "Nova.Secretaria@AERA.local"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("nova.secretaria@aera.local"));
+
+        mockMvc.perform(get("/api/alunos").contextPath("/api").session(secretaria))
+                .andExpect(status().isUnauthorized());
+        assertThat(repository.findByEmail("nova.secretaria@aera.local")).isPresent();
+        logado("nova.secretaria@aera.local", SEC_PASSWORD);
+    }
+
+    @Test
+    void editarEmailParaOJaUsadoRetorna409() throws Exception {
+        MockHttpSession admin = logado(ADMIN_EMAIL, ADMIN_PASSWORD);
+        String id = repository.findByEmail(SEC_EMAIL).orElseThrow().getId().toString();
+        mockMvc.perform(withCsrf(patch("/api/usuarios/" + id), admin, csrfToken(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", ADMIN_EMAIL.toUpperCase()))))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void editarEmailInvalidoOuVazioRetorna400() throws Exception {
+        MockHttpSession admin = logado(ADMIN_EMAIL, ADMIN_PASSWORD);
+        String id = repository.findByEmail(SEC_EMAIL).orElseThrow().getId().toString();
+        for (String email : new String[] {"nao-e-email", "   "}) {
+            mockMvc.perform(withCsrf(patch("/api/usuarios/" + id), admin, csrfToken(admin))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(Map.of("email", email))))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Test

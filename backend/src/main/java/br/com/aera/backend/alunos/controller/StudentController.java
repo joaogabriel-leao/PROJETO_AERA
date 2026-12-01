@@ -9,6 +9,7 @@ import br.com.aera.backend.alunos.dto.StudentSummaryResponse;
 import br.com.aera.backend.alunos.dto.StudentUpdateRequest;
 import br.com.aera.backend.alunos.service.StudentService;
 import br.com.aera.backend.common.exception.ErrorResponse;
+import br.com.aera.backend.common.relatorio.RelatorioPlanilha;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -37,7 +38,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * Validacao/formato invalido retorna 400, aluno ausente 404 e conflito de
  * persistencia 409. A listagem nao expoe documentos ou observacoes.</p>
  *
- * <p>Acesso: leitura para ADMIN, SECRETARIA e FINANCEIRO; escrita apenas
+ * <p>Acesso: leitura para ADMIN e SECRETARIA; escrita apenas
  * para ADMIN e SECRETARIA (regras em SecurityConfig). A exclusao (DELETE)
  * e definitiva.</p>
  */
@@ -65,6 +66,12 @@ public class StudentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return service.list(search, status, modality, page, size);
+    }
+
+    /** GET /api/alunos/relatorio: planilha Excel (.xlsx, download) com todos os alunos cadastrados. */
+    @GetMapping("/relatorio")
+    public ResponseEntity<byte[]> relatorio() {
+        return RelatorioPlanilha.resposta("alunos", service.exportarPlanilha());
     }
 
     /** GET /api/alunos/resumo: totais (total, active, inactive, new) para a Visao Geral. */

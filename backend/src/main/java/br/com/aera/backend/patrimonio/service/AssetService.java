@@ -1,6 +1,7 @@
 package br.com.aera.backend.patrimonio.service;
 
 import br.com.aera.backend.common.exception.ResourceNotFoundException;
+import br.com.aera.backend.common.relatorio.RelatorioPlanilha;
 import br.com.aera.backend.patrimonio.domain.Asset;
 import br.com.aera.backend.patrimonio.domain.AssetCondition;
 import br.com.aera.backend.patrimonio.domain.AssetStatus;
@@ -12,8 +13,10 @@ import br.com.aera.backend.patrimonio.dto.PageResponse;
 import br.com.aera.backend.patrimonio.repository.AssetRepository;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -276,6 +279,51 @@ public class AssetService {
     }
 
     /** Normaliza uma string: null/branco vira null; caso contrario, trim. */
+    private static final Map<String, String> ROTULO_CONDICAO = Map.of(
+            "NOVO", "Novo",
+            "BOM", "Bom",
+            "REGULAR", "Regular",
+            "NECESSITA_MANUTENCAO", "Necessita manutenção",
+            "DANIFICADO", "Danificado",
+            "INUTILIZADO", "Inutilizado");
+
+    private static final Map<String, String> ROTULO_SITUACAO = Map.of(
+            "DISPONIVEL", "Disponível",
+            "EM_USO", "Em uso",
+            "EMPRESTADO", "Emprestado",
+            "EM_MANUTENCAO", "Em manutenção",
+            "BAIXADO", "Baixado");
+
+    /** Relatorio com todos os itens de patrimonio, ordenados por codigo. */
+    @Transactional(readOnly = true)
+    public RelatorioPlanilha.Tabela exportarPlanilha() {
+        List<String> cabecalho = List.of(
+                "Código", "Item", "Descrição", "Categoria", "Quantidade", "Unidade", "Localização",
+                "Estado de conservação", "Situação", "Data de aquisição", "Valor de aquisição",
+                "Fornecedor", "Observações");
+        List<List<Object>> linhas = repository.findAll(Sort.by(Sort.Direction.ASC, "code")).stream()
+                .map(item -> Arrays.<Object>asList(
+                        item.getCode(),
+                        item.getName(),
+                        item.getDescription(),
+                        item.getCategory(),
+                        item.getQuantity(),
+                        item.getUnit(),
+                        item.getLocation(),
+                        rotulo(ROTULO_CONDICAO, item.getCondition() == null ? null : item.getCondition().name()),
+                        rotulo(ROTULO_SITUACAO, item.getStatus() == null ? null : item.getStatus().name()),
+                        item.getAcquisitionDate(),
+                        item.getAcquisitionValue(),
+                        item.getSupplier(),
+                        item.getNotes()))
+                .toList();
+        return new RelatorioPlanilha.Tabela("Patrimônio", cabecalho, linhas);
+    }
+
+    private static String rotulo(Map<String, String> rotulos, String chave) {
+        return chave == null ? null : rotulos.getOrDefault(chave, chave);
+    }
+
     private String normalize(String value) {
         if (value == null || value.isBlank()) {
             return null;

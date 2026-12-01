@@ -18,7 +18,6 @@ import LoginPage from "./pages/Login";
 import ChangePasswordPage from "./pages/Login/ChangePasswordPage";
 import { StudentsList, StudentForm, StudentDetails } from "./pages/Alunos";
 import { AssetsList, AssetForm, AssetDetails } from "./pages/Patrimonio";
-import { FinancialPage, TransactionForm } from "./pages/Financeiro";
 import Reports from "./pages/Relatorios";
 import SettingsPage from "./pages/Configuracoes";
 import type { NavigationItem } from "./types";
@@ -28,7 +27,6 @@ const navigation: (NavigationItem & { permission?: Permission })[] = [
   { label: "Visão Geral", href: "/", icon: LayoutDashboard },
   { label: "Alunos", href: "/alunos", icon: GraduationCap, permission: "alunos:ler" },
   { label: "Patrimônio", href: "/patrimonio", icon: Archive, permission: "patrimonio:ler" },
-  { label: "Financeiro", href: "/financeiro", icon: BarChart3, permission: "financeiro:ler" },
   { label: "Relatórios", href: "/relatorios", icon: BarChart3 },
   { label: "Configurações", href: "/configuracoes", icon: Settings, permission: "usuarios:gerenciar" },
 ];
@@ -96,11 +94,6 @@ export default function App() {
               <Route path="/patrimonio/novo" element={guard("patrimonio:editar", <AssetForm />)} />
               <Route path="/patrimonio/:id" element={guard("patrimonio:ler", <AssetDetails />)} />
               <Route path="/patrimonio/:id/editar" element={guard("patrimonio:editar", <AssetForm />)} />
-              <Route path="/financeiro" element={guard("financeiro:ler", <FinancialPage />)} />
-              <Route
-                path="/financeiro/nova-movimentacao"
-                element={guard("financeiro:editar", <TransactionForm />)}
-              />
               <Route path="/relatorios" element={<Reports />} />
               <Route path="/configuracoes" element={guard("usuarios:gerenciar", <SettingsPage />)} />
             </Routes>

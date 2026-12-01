@@ -2,6 +2,7 @@ package br.com.aera.backend.patrimonio.controller;
 
 import br.com.aera.backend.patrimonio.domain.AssetCondition;
 import br.com.aera.backend.patrimonio.domain.AssetStatus;
+import br.com.aera.backend.common.relatorio.RelatorioPlanilha;
 import br.com.aera.backend.patrimonio.dto.AssetCreateRequest;
 import br.com.aera.backend.patrimonio.dto.AssetResponse;
 import br.com.aera.backend.patrimonio.dto.AssetSummaryResponse;
@@ -10,6 +11,7 @@ import br.com.aera.backend.patrimonio.dto.PageResponse;
 import br.com.aera.backend.patrimonio.service.AssetService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -63,6 +65,12 @@ public class AssetController {
             @RequestParam(defaultValue = "20") int size) {
 
         return service.list(search, category, status, condition, location, page, size);
+    }
+
+    /** GET /api/patrimonio/relatorio: planilha Excel (.xlsx, download) com todos os itens cadastrados. */
+    @GetMapping("/relatorio")
+    public ResponseEntity<byte[]> relatorio() {
+        return RelatorioPlanilha.resposta("patrimonio", service.exportarPlanilha());
     }
 
     /** Busca um item pelo id. Retorna 404 se nao existir. */

@@ -56,7 +56,7 @@ class StudentServiceTest {
         StudentDetailResponse saved = service.create(createRequest(Map.of()));
 
         assertThat(saved.id()).isNotNull();
-        assertThat(saved.code()).matches("ALU-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+        assertThat(saved.code()).matches("ALU-\\d{4}");
         assertThat(saved.createdAt()).isNotNull();
         assertThat(saved.status()).isEqualTo(StudentStatus.ATIVO);
         assertThat(saved.cpf()).isNull();

@@ -11,6 +11,7 @@ import br.com.aera.backend.alunos.dto.StudentUpdateRequest;
 import br.com.aera.backend.alunos.repository.StudentRepository;
 import br.com.aera.backend.common.exception.ResourceNotFoundException;
 import br.com.aera.backend.common.exception.ValidationFailedException;
+import br.com.aera.backend.common.relatorio.RelatorioPlanilha;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -18,29 +19,36 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.Period;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 
 /**
  * Regras cadastrais de alunos. Os campos do Google Forms permanecem provisorios.
  *
- * <p>Codigos ALU-UUID sao gerados sem contador compartilhado. As restricoes
- * unicas de id e code no banco impedem duplicacao mesmo entre varias instancias.
- * Uma eventual colisao e rejeitada atomicamente, sem sobrescrever cadastros.</p>
+ * <p>Codigos ALU-0001, ALU-0002... sao gerados em sequencia a partir do maior
+ * codigo existente. A restricao unica de code no banco impede duplicacao; uma
+ * colisao concorrente e rejeitada atomicamente, sem sobrescrever cadastros.</p>
  */
 @Service
 @Validated
 public class StudentService {
 
+    private static final String CODE_PREFIX = "ALU-";
+    private static final int MAX_TENTATIVAS_CODIGO = 10;
     private static final int MAX_PAGE_SIZE = 100;
     private static final long NEW_STUDENT_DAYS = 30;
     private static final int ADULT_AGE = 18;
@@ -69,17 +77,42 @@ public class StudentService {
             "importantInformation");
 
     private final StudentRepository repository;
+    private final TransactionTemplate transactionTemplate;
+    /** Serializa a geracao do codigo e o commit dentro desta instancia da aplicacao. */
+    private final ReentrantLock codigoLock = new ReentrantLock();
 
-    public StudentService(StudentRepository repository) {
+    public StudentService(StudentRepository repository, PlatformTransactionManager transactionManager) {
         this.repository = repository;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    /** UUID e data de cadastro sao gerados pelo JPA e pelo callback da entidade. */
-    @Transactional
+    /**
+     * Cadastra o aluno com o proximo codigo ALU-NNNN. O lock faz cada criacao gerar
+     * o codigo e fazer commit antes da proxima, para que nenhuma leia um codigo
+     * ainda nao gravado. A restricao unica do banco e a retentativa cobrem o caso de
+     * outra instancia da aplicacao gravar ao mesmo tempo.
+     */
     public StudentDetailResponse create(@NotNull @Valid StudentCreateRequest request) {
         validateGuardianForMinor(request.birthDate(), request.guardianName(), request.guardianPhone());
+        codigoLock.lock();
+        try {
+            for (int tentativa = 1; ; tentativa++) {
+                try {
+                    return transactionTemplate.execute(status -> salvarNovoAluno(request));
+                } catch (DataIntegrityViolationException ex) {
+                    if (tentativa >= MAX_TENTATIVAS_CODIGO) {
+                        throw ex;
+                    }
+                }
+            }
+        } finally {
+            codigoLock.unlock();
+        }
+    }
+
+    private StudentDetailResponse salvarNovoAluno(StudentCreateRequest request) {
         Student student = new Student();
-        student.setCode("ALU-" + UUID.randomUUID());
+        student.setCode(generateNextCode());
         student.setFullName(normalize(request.fullName()));
         student.setBirthDate(request.birthDate());
         student.setSex(normalize(request.sex()));
@@ -276,6 +309,68 @@ public class StudentService {
         return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Aluno nao encontrado para o id '" + id + "'."));
+    }
+
+    /** Relatorio com todos os alunos cadastrados, ordenados por codigo. */
+    @Transactional(readOnly = true)
+    public RelatorioPlanilha.Tabela exportarPlanilha() {
+        List<String> cabecalho = List.of(
+                "Código", "Nome completo", "Data de nascimento", "Sexo", "CPF", "RG", "Endereço", "Bairro",
+                "Cidade", "CEP", "Telefone", "WhatsApp", "E-mail", "Responsável", "CPF do responsável",
+                "Telefone do responsável", "WhatsApp do responsável", "Parentesco", "Modalidade", "Nível",
+                "Turma", "Data de entrada", "Situação", "Data de cadastro");
+        List<List<Object>> linhas = repository.findAll(Sort.by(Sort.Direction.ASC, "code")).stream()
+                .map(aluno -> Arrays.<Object>asList(
+                        aluno.getCode(),
+                        aluno.getFullName(),
+                        aluno.getBirthDate(),
+                        aluno.getSex(),
+                        aluno.getCpf(),
+                        aluno.getRg(),
+                        aluno.getAddress(),
+                        aluno.getNeighborhood(),
+                        aluno.getCity(),
+                        aluno.getZipCode(),
+                        aluno.getPhone(),
+                        aluno.getWhatsapp(),
+                        aluno.getEmail(),
+                        aluno.getGuardianName(),
+                        aluno.getGuardianCpf(),
+                        aluno.getGuardianPhone(),
+                        aluno.getGuardianWhatsapp(),
+                        aluno.getRelationship(),
+                        aluno.getModality(),
+                        aluno.getLevel(),
+                        aluno.getClassGroup(),
+                        aluno.getStartDate(),
+                        aluno.getStatus() == StudentStatus.ATIVO ? "Ativo" : "Inativo",
+                        aluno.getCreatedAt() == null ? null : aluno.getCreatedAt().toLocalDate()))
+                .toList();
+        return new RelatorioPlanilha.Tabela("Alunos", cabecalho, linhas);
+    }
+
+    /** Proximo codigo da sequencia ALU-0001 (pula codigos ja usados). */
+    private String generateNextCode() {
+        List<String> top = repository.findGeneratedCodesOrdered(PageRequest.of(0, 1));
+        int next = 1;
+        if (!top.isEmpty()) {
+            try {
+                next = Integer.parseInt(top.get(0).substring(CODE_PREFIX.length())) + 1;
+            } catch (NumberFormatException ignored) {
+                // Codigo fora do padrao numerico: recomeca do 1 e pula os existentes.
+                next = 1;
+            }
+        }
+        String candidate = formatCode(next);
+        while (repository.existsByCode(candidate)) {
+            next++;
+            candidate = formatCode(next);
+        }
+        return candidate;
+    }
+
+    private String formatCode(int number) {
+        return CODE_PREFIX + String.format("%04d", number);
     }
 
     private Specification<Student> buildSpecification(
