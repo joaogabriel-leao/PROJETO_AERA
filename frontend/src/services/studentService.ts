@@ -1,6 +1,6 @@
 import type { PageResult, Student, StudentDetail, StudentInput, StudentStatus, StudentSummary, StudentUpdateInput } from '../types'
 import { endpoints } from './endpoints'
-import { request } from './http'
+import { download, request } from './http'
 
 const studentPath = (id: string) => `${endpoints.students}/${encodeURIComponent(id)}`
 
@@ -15,4 +15,5 @@ export const studentService = {
   update: (id: string, input: StudentUpdateInput) => request<StudentDetail>(studentPath(id), { method: 'PATCH', body: input }),
   updateStatus: (id: string, status: StudentStatus) => request<StudentDetail>(`${studentPath(id)}/situacao`, { method: 'PATCH', body: { status } }),
   delete: (id: string) => request<void>(studentPath(id), { method: 'DELETE' }),
+  exportPlanilha: () => download(`${endpoints.students}/relatorio`, `alunos-${new Date().toISOString().slice(0, 10)}.xlsx`),
 }

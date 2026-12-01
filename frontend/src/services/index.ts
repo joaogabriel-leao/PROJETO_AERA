@@ -1,7 +1,7 @@
 export { assetService } from './assetService'
 export { authService } from './authService'
 export { dashboardService } from './dashboardService'
-export { financialService } from './financialService'
+export { institutionService } from './institutionService'
 export { ApiError } from './http'
 export { studentService } from './studentService'
 export { userService } from './userService'

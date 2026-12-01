@@ -12,7 +12,7 @@ PROJETO_AERA/
 ├── frontend/                 # Aplicação web (React + Vite + TypeScript)
 │   ├── src/
 │   │   ├── components/       # Componentes de UI reutilizáveis
-│   │   ├── pages/            # Telas (Alunos, Financeiro, Patrimônio, etc.)
+│   │   ├── pages/            # Telas (Alunos, Patrimônio, etc.)
 │   │   ├── services/         # Camada de comunicação com a API do backend
 │   │   ├── hooks/            # Hooks customizados
 │   │   ├── types/            # Tipos TypeScript compartilhados
@@ -189,11 +189,10 @@ público. Quem cria as contas é um administrador.
 
 ### Perfis
 
-| Perfil | Alunos | Patrimônio | Financeiro | Gerenciar usuários |
-|--------|--------|------------|------------|--------------------|
-| `ADMIN` | ler e editar | ler e editar | ler e editar | sim |
-| `SECRETARIA` | ler e editar | ler e editar | não | não |
-| `FINANCEIRO` | somente leitura | não | ler e editar | não |
+| Perfil | Alunos | Patrimônio | Gerenciar usuários |
+|--------|--------|------------|--------------------|
+| `ADMIN` | ler e editar | ler e editar | sim |
+| `SECRETARIA` | ler e editar | ler e editar | não |
 
 As regras ficam em `backend/.../auth/security/SecurityConfig.java`. **Rotas não
 listadas são negadas** (`403`). Ao criar um endpoint novo, adicione a regra
@@ -311,9 +310,8 @@ para o frontend é embutido no build e fica visível no navegador.
       ao frontend (listar, filtrar, paginar, detalhar, criar, editar, alterar
       situação, excluir) + endpoint de resumo para o Dashboard.
 - [x] Módulo Alunos: CRUD integrado ao frontend.
-- [ ] Módulo Financeiro (a implementar)
 - [x] **Autenticação/Autorização**: login por sessão (Spring Security), perfis
-      ADMIN/SECRETARIA/FINANCEIRO e gestão de usuários (ver seção
+      ADMIN/SECRETARIA e gestão de usuários (ver seção
       "Autenticação e controle de acesso").
 - [ ] Upload de foto no Patrimônio: previsto no frontend, **em stand-by** no
       backend (o cadastro funciona com os demais campos).
@@ -329,9 +327,8 @@ Os endpoints que o backend precisará expor (ver `frontend/src/services/`):
 | `/patrimonio/resumo` | GET             | ✅ implementado |
 | `/alunos`      | GET, POST, PATCH, DELETE | ✅ implementado |
 | `/auth/*`, `/usuarios` | ver "Autenticação" | ✅ implementado |
+| `/instituicao` | GET, PUT              | ✅ implementado (somente ADMIN) |
 | `/visao-geral` | GET                   | a implementar (o Dashboard já consome `/patrimonio/resumo`) |
-| `/financeiro/resumo`        | GET      | a implementar |
-| `/financeiro/movimentacoes` | GET, POST | a implementar |
 
 ---
 

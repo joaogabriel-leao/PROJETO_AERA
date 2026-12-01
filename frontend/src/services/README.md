@@ -16,8 +16,7 @@ VITE_API_BASE_URL=/api
 
 - `GET | POST | PATCH /alunos`
 - `GET | POST | PATCH /patrimonio`
+- `GET | PUT /instituicao`
 - `GET /visao-geral`
-- `GET /financeiro/resumo`
-- `GET | POST /financeiro/movimentacoes`
 
 Os caminhos ficam concentrados em `endpoints.ts`; ajuste-os caso o contrato final do backend use nomes diferentes.
