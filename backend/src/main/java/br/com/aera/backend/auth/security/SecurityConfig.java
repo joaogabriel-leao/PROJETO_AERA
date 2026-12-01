@@ -46,13 +46,13 @@ import org.springframework.web.servlet.handler.HandlerMappingIntrospector;
  *
  * <h2>Matriz de acesso</h2>
  * <pre>
- *  Modulo          | ADMIN | SECRETARIA | FINANCEIRO
- *  ----------------+-------+------------+-----------
- *  /alunos  (GET)  |  sim  |    sim     |   sim
- *  /alunos  (escr.)|  sim  |    sim     |   nao
- *  /patrimonio     |  sim  |    sim     |   nao
- *  /financeiro     |  sim  |    nao     |   sim
- *  /usuarios       |  sim  |    nao     |   nao
+ *  Modulo          | ADMIN | SECRETARIA
+ *  ----------------+-------+-----------
+ *  /alunos  (GET)  |  sim  |    sim
+ *  /alunos  (escr.)|  sim  |    sim
+ *  /patrimonio     |  sim  |    sim
+ *  /instituicao    |  sim  |    nao
+ *  /usuarios       |  sim  |    nao
  * </pre>
  *
  * <p>Qualquer rota que nao esteja listada abaixo e NEGADA (denyAll). Ao
@@ -69,7 +69,6 @@ public class SecurityConfig {
 
     private static final String ADMIN = UserRole.ADMIN.name();
     private static final String SECRETARIA = UserRole.SECRETARIA.name();
-    private static final String FINANCEIRO = UserRole.FINANCEIRO.name();
 
     @Bean
     @Order(2)
@@ -110,12 +109,12 @@ public class SecurityConfig {
 
                     .requestMatchers(mvc.pattern("/usuarios/**")).hasRole(ADMIN)
 
-                    .requestMatchers(mvc.pattern(HttpMethod.GET, "/alunos/**")).hasAnyRole(ADMIN, SECRETARIA, FINANCEIRO)
+                    .requestMatchers(mvc.pattern("/instituicao/**")).hasRole(ADMIN)
+
+                    .requestMatchers(mvc.pattern(HttpMethod.GET, "/alunos/**")).hasAnyRole(ADMIN, SECRETARIA)
                     .requestMatchers(mvc.pattern("/alunos/**")).hasAnyRole(ADMIN, SECRETARIA)
 
                     .requestMatchers(mvc.pattern("/patrimonio/**")).hasAnyRole(ADMIN, SECRETARIA)
-
-                    .requestMatchers(mvc.pattern("/financeiro/**")).hasAnyRole(ADMIN, FINANCEIRO)
 
                     .requestMatchers(mvc.pattern(HttpMethod.GET, "/visao-geral")).authenticated()
 

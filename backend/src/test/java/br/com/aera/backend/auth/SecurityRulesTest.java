@@ -39,14 +39,11 @@ class SecurityRulesTest {
 
     @ParameterizedTest(name = "{0} {1} {2} -> {3}")
     @CsvSource({
-            "FINANCEIRO, GET,  /api/alunos,             200",
-            "FINANCEIRO, POST, /api/alunos,             403",
-            "FINANCEIRO, GET,  /api/patrimonio,         403",
-            "FINANCEIRO, GET,  /api/usuarios,           403",
             "SECRETARIA, GET,  /api/alunos,             200",
             "SECRETARIA, GET,  /api/patrimonio,         200",
-            "SECRETARIA, GET,  /api/financeiro/resumo,  403",
             "SECRETARIA, GET,  /api/usuarios,           403",
+            "SECRETARIA, GET,  /api/instituicao,        403",
+            "ADMIN,      GET,  /api/instituicao,        200",
             "SECRETARIA, POST, /api/usuarios,           403",
             "ADMIN,      GET,  /api/usuarios,           200",
             "ADMIN,      GET,  /api/rota-inexistente,   403",

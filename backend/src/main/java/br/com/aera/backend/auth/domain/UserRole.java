@@ -8,13 +8,11 @@ package br.com.aera.backend.auth.domain;
  * <ul>
  *   <li>ADMIN: acesso total, inclusive gestao de usuarios.</li>
  *   <li>SECRETARIA: alunos e patrimonio (leitura e escrita).</li>
- *   <li>FINANCEIRO: financeiro (leitura e escrita) e alunos (somente leitura).</li>
  * </ul>
  */
 public enum UserRole {
     ADMIN,
-    SECRETARIA,
-    FINANCEIRO;
+    SECRETARIA;
 
     /** Nome da authority usada pelo Spring Security (prefixo ROLE_). */
     public String authority() {

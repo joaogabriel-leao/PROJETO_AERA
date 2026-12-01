@@ -59,7 +59,7 @@ class StudentControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(payload().toString()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isString())
-                .andExpect(jsonPath("$.code", matchesPattern("ALU-[0-9a-f-]{36}")))
+                .andExpect(jsonPath("$.code", matchesPattern("ALU-\\d{4}")))
                 .andExpect(jsonPath("$.birthDate").value("2010-06-15"))
                 .andExpect(jsonPath("$.status").value("ATIVO"))
                 .andExpect(jsonPath("$.createdAt").isString())
