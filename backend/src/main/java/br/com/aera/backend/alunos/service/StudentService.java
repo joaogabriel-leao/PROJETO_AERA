@@ -74,7 +74,10 @@ public class StudentService {
             "classGroup",
             "startDate",
             "notes",
-            "importantInformation");
+            "importantInformation",
+            "allergies",
+            "physicalLimitations",
+            "foodRestrictions");
 
     private final StudentRepository repository;
     private final TransactionTemplate transactionTemplate;
@@ -137,6 +140,9 @@ public class StudentService {
         student.setStatus(request.status());
         student.setNotes(normalize(request.notes()));
         student.setImportantInformation(normalize(request.importantInformation()));
+        student.setAllergies(normalize(request.allergies()));
+        student.setPhysicalLimitations(normalize(request.physicalLimitations()));
+        student.setFoodRestrictions(normalize(request.foodRestrictions()));
         return StudentDetailResponse.from(repository.saveAndFlush(student));
     }
 
@@ -152,11 +158,11 @@ public class StudentService {
      */
     @Transactional(readOnly = true)
     public StudentPageResponse list(
-            String search, StudentStatus status, String modality, int page, int size) {
+            String search, StudentStatus status, String modality, String sex, int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         var pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.ASC, "code"));
-        var result = repository.findAll(buildSpecification(search, status, modality), pageable)
+        var result = repository.findAll(buildSpecification(search, status, modality, sex), pageable)
                 .map(StudentListResponse::from);
         return StudentPageResponse.from(result);
     }
@@ -229,6 +235,12 @@ public class StudentService {
                 value -> student.setNotes(normalize(value)));
         applyOptional("importantInformation", request.importantInformation(), clearFields,
                 value -> student.setImportantInformation(normalize(value)));
+        applyOptional("allergies", request.allergies(), clearFields,
+                value -> student.setAllergies(normalize(value)));
+        applyOptional("physicalLimitations", request.physicalLimitations(), clearFields,
+                value -> student.setPhysicalLimitations(normalize(value)));
+        applyOptional("foodRestrictions", request.foodRestrictions(), clearFields,
+                value -> student.setFoodRestrictions(normalize(value)));
         validateRequiredAfterUpdate(student);
         return StudentDetailResponse.from(repository.saveAndFlush(student));
     }
@@ -318,7 +330,7 @@ public class StudentService {
                 "Código", "Nome completo", "Data de nascimento", "Sexo", "CPF", "RG", "Endereço", "Bairro",
                 "Cidade", "CEP", "Telefone", "WhatsApp", "E-mail", "Responsável", "CPF do responsável",
                 "Telefone do responsável", "WhatsApp do responsável", "Parentesco", "Modalidade", "Nível",
-                "Turma", "Data de entrada", "Situação", "Data de cadastro");
+                "Turma", "Data de entrada", "Situação", "Data de cadastro", "Alergias", "Limitações físicas", "Restrições alimentares");
         List<List<Object>> linhas = repository.findAll(Sort.by(Sort.Direction.ASC, "code")).stream()
                 .map(aluno -> Arrays.<Object>asList(
                         aluno.getCode(),
@@ -344,7 +356,10 @@ public class StudentService {
                         aluno.getClassGroup(),
                         aluno.getStartDate(),
                         aluno.getStatus() == StudentStatus.ATIVO ? "Ativo" : "Inativo",
-                        aluno.getCreatedAt() == null ? null : aluno.getCreatedAt().toLocalDate()))
+                        aluno.getCreatedAt() == null ? null : aluno.getCreatedAt().toLocalDate(),
+                        aluno.getAllergies(),
+                        aluno.getPhysicalLimitations(),
+                        aluno.getFoodRestrictions()))
                 .toList();
         return new RelatorioPlanilha.Tabela("Alunos", cabecalho, linhas);
     }
@@ -374,9 +389,10 @@ public class StudentService {
     }
 
     private Specification<Student> buildSpecification(
-            String search, StudentStatus status, String modality) {
+            String search, StudentStatus status, String modality, String sex) {
         String normalizedSearch = normalize(search);
         String normalizedModality = normalize(modality);
+        String normalizedSex = normalize(sex);
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (normalizedSearch != null) {
@@ -392,6 +408,10 @@ public class StudentService {
             if (normalizedModality != null) {
                 predicates.add(cb.equal(cb.lower(root.get("modality")),
                         normalizedModality.toLowerCase(Locale.ROOT)));
+            }
+            if (normalizedSex != null) {
+                predicates.add(cb.equal(cb.lower(root.get("sex")),
+                        normalizedSex.toLowerCase(Locale.ROOT)));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };

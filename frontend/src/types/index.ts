@@ -44,6 +44,9 @@ export type StudentInput = Omit<Student, 'id' | 'code' | 'createdAt'> & {
   startDate?: string
   notes?: string
   importantInformation?: string
+  allergies?: string
+  physicalLimitations?: string
+  foodRestrictions?: string
 }
 
 /** Ficha completa devolvida por GET /alunos/{id}. Campos opcionais vazios chegam como null. */
