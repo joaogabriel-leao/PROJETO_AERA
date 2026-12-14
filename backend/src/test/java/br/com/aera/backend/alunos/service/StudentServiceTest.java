@@ -141,11 +141,11 @@ class StudentServiceTest {
                 "fullName", "Aluno Azul Ficticio", "guardianName", "Responsavel Verde Ficticio")));
         service.create(createRequest(Map.of("fullName", "Outro aluno ficticio")));
 
-        assertThat(service.list("  AZUL  ", null, null, 0, 20).content())
+        assertThat(service.list("  AZUL  ", null, null, null, 0, 20).content())
                 .extracting(item -> item.id()).containsExactly(saved.id());
-        assertThat(service.list("VERDE", null, null, 0, 20).content())
+        assertThat(service.list("VERDE", null, null, null, 0, 20).content())
                 .extracting(item -> item.id()).containsExactly(saved.id());
-        assertThat(service.list(saved.code().toLowerCase(), null, null, 0, 20).content())
+        assertThat(service.list(saved.code().toLowerCase(), null, null, null, 0, 20).content())
                 .extracting(item -> item.id()).containsExactly(saved.id());
     }
 
@@ -155,7 +155,7 @@ class StudentServiceTest {
         StudentDetailResponse saved = service.create(createRequest(Map.of("fullName", "Aluno " + symbol + " ficticio")));
         service.create(createRequest(Map.of("fullName", "Aluno comum ficticio")));
 
-        assertThat(service.list(symbol, null, null, 0, 20).content())
+        assertThat(service.list(symbol, null, null, null, 0, 20).content())
                 .extracting(item -> item.id()).containsExactly(saved.id());
     }
 
@@ -165,10 +165,10 @@ class StudentServiceTest {
         service.create(createRequest(Map.of("modality", "Surf", "status", "INATIVO")));
         service.create(createRequest(Map.of("modality", "Bodyboard")));
 
-        assertThat(service.list("aluno", StudentStatus.ATIVO, "  SURF  ", 0, 20).content())
+        assertThat(service.list("aluno", StudentStatus.ATIVO, "  SURF  ", null, 0, 20).content())
                 .extracting(item -> item.id()).containsExactly(saved.id());
-        assertThat(service.list(null, StudentStatus.INATIVO, null, 0, 20).totalElements()).isEqualTo(1);
-        assertThat(service.list(null, null, "Bodyboard", 0, 20).totalElements()).isEqualTo(1);
+        assertThat(service.list(null, StudentStatus.INATIVO, null, null, 0, 20).totalElements()).isEqualTo(1);
+        assertThat(service.list(null, null, "Bodyboard", null, 0, 20).totalElements()).isEqualTo(1);
     }
 
     @Test
@@ -176,8 +176,8 @@ class StudentServiceTest {
         for (int i = 0; i < 3; i++) {
             service.create(createRequest(Map.of("fullName", "Aluno ficticio " + i)));
         }
-        var first = service.list(null, null, null, 0, 2);
-        var second = service.list(null, null, null, 1, 2);
+        var first = service.list(null, null, null, null, 0, 2);
+        var second = service.list(null, null, null, null, 1, 2);
 
         assertThat(first.totalElements()).isEqualTo(3);
         assertThat(first.totalPages()).isEqualTo(2);
@@ -189,13 +189,13 @@ class StudentServiceTest {
         first.content().forEach(item -> codes.add(item.code()));
         second.content().forEach(item -> codes.add(item.code()));
         assertThat(codes).doesNotHaveDuplicates().isSorted();
-        assertThat(service.list(null, null, null, 10, 2).content()).isEmpty();
+        assertThat(service.list(null, null, null, null, 10, 2).content()).isEmpty();
     }
 
     @ParameterizedTest
     @CsvSource({"-1,0,0,1", "0,-5,0,1", "-5,10000,0,100"})
     void deveNormalizarPaginacao(int page, int size, int expectedPage, int expectedSize) {
-        var result = service.list(null, null, null, page, size);
+        var result = service.list(null, null, null, null, page, size);
 
         assertThat(result.page()).isEqualTo(expectedPage);
         assertThat(result.size()).isEqualTo(expectedSize);
@@ -204,11 +204,23 @@ class StudentServiceTest {
     }
 
     @Test
+    void deveFiltrarPorSexoSemDiferenciarMaiusculas() {
+        StudentDetailResponse masculino = service.create(createRequest(Map.of("sex", "Masculino")));
+        service.create(createRequest(Map.of("sex", "Feminino")));
+        service.create(createRequest(Map.of("sex", "Prefiro não informar")));
+
+        assertThat(service.list(null, null, null, "  masculino ", 0, 20).content())
+                .extracting(item -> item.id()).containsExactly(masculino.id());
+        assertThat(service.list(null, null, null, "Feminino", 0, 20).totalElements()).isEqualTo(1);
+        assertThat(service.list(null, null, null, null, 0, 20).totalElements()).isEqualTo(3);
+    }
+
+    @Test
     void deveIgnorarFiltrosEmBrancoERetornarVazioQuandoNaoHaCorrespondencia() {
         service.create(createRequest(Map.of()));
 
-        assertThat(service.list("  ", null, "\t", 0, 20).totalElements()).isEqualTo(1);
-        assertThat(service.list("inexistente", null, null, 0, 20).content()).isEmpty();
+        assertThat(service.list("  ", null, "\t", null, 0, 20).totalElements()).isEqualTo(1);
+        assertThat(service.list("inexistente", null, null, null, 0, 20).content()).isEmpty();
     }
 
     @Test

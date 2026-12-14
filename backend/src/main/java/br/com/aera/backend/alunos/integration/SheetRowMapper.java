@@ -61,7 +61,7 @@ public final class SheetRowMapper {
                 null, null, null, null, null, null, phone(f.get("phone")), null,
                 blankToNull(f.get("email")), blankToNull(f.get("guardianName")), null,
                 phone(f.get("guardianPhone")), null, null, null, null, null, null,
-                StudentStatus.ATIVO, null, null);
+                StudentStatus.ATIVO, null, null, null, null, null);
     }
 
     public static String studentKey(StudentCreateRequest request) {

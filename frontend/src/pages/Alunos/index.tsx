@@ -10,6 +10,7 @@ import type { Student, StudentDetail, StudentInput, StudentStatus, StudentUpdate
 
 const STATUS_LABELS: Record<StudentStatus, string> = { ATIVO: 'Ativo', INATIVO: 'Inativo' }
 const SEX_OPTIONS = ['Feminino', 'Masculino', 'Prefiro não informar']
+const SEX_FILTER_OPTIONS = ['Masculino', 'Feminino']
 const RELATIONSHIP_OPTIONS = ['Mãe', 'Pai', 'Responsável legal', 'Outro']
 const MODALITY_OPTIONS = ['Surf', 'Bodyboard', 'Stand-up paddle', 'Kitesurf']
 const LEVEL_OPTIONS = ['Iniciante', 'Intermediário', 'Avançado']
@@ -20,6 +21,7 @@ const TEXT_FIELDS = [
   'sex', 'cpf', 'rg', 'address', 'neighborhood', 'city', 'zipCode', 'phone', 'whatsapp', 'email',
   'guardianName', 'guardianCpf', 'guardianPhone', 'guardianWhatsapp', 'relationship',
   'modality', 'level', 'classGroup', 'notes', 'importantInformation',
+  'allergies', 'physicalLimitations', 'foodRestrictions',
 ] as const
 type TextField = (typeof TEXT_FIELDS)[number]
 
@@ -90,7 +92,7 @@ function validateForm(form: FormState): string[] {
     }
   }
   const limited: [TextField, string, number][] = [['address', 'Endereço', 60], ['neighborhood', 'Bairro', 20], ['city', 'Cidade', 20], ['guardianName', 'Nome do responsável', 60], ['classGroup', 'Turma', 25]]
-  const limits255: [TextField, string][] = [['notes', 'Observações'], ['importantInformation', 'Informações importantes']]
+  const limits255: [TextField, string][] = [['notes', 'Observações'], ['importantInformation', 'Informações importantes'], ['allergies', 'Alergias'], ['physicalLimitations', 'Limitações físicas'], ['foodRestrictions', 'Restrições alimentares']]
   if (form.fullName.trim().length > 65) problems.push(`Nome completo: máximo de 65 caracteres (você digitou ${form.fullName.trim().length}). Reduza o texto.`)
   for (const [field, label] of limits255) {
     if (form[field].trim().length > 255) problems.push(`${label}: máximo de 255 caracteres (você digitou ${form[field].trim().length}). Reduza o texto.`)
@@ -172,6 +174,7 @@ export function StudentsList() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'' | StudentStatus>('')
   const [modalityFilter, setModalityFilter] = useState('')
+  const [sexFilter, setSexFilter] = useState('')
   const [page, setPage] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   const [totalElements, setTotalElements] = useState(0)
@@ -187,6 +190,7 @@ export function StudentsList() {
         search: search || undefined,
         status: statusFilter || undefined,
         modality: modalityFilter || undefined,
+        sex: sexFilter || undefined,
         page,
         size: PAGE_SIZE,
       })
@@ -199,7 +203,7 @@ export function StudentsList() {
     } finally {
       setLoading(false)
     }
-  }, [search, statusFilter, modalityFilter, page])
+  }, [search, statusFilter, modalityFilter, sexFilter, page])
 
   useEffect(() => {
     fetchStudents()
@@ -232,7 +236,7 @@ export function StudentsList() {
   }
 
   const newStudentLink = (label: string) => canEdit ? <Link className="button button-primary" to="/alunos/novo"><Plus size={17} />{label}</Link> : undefined
-  const hasFilters = Boolean(search || statusFilter || modalityFilter)
+  const hasFilters = Boolean(search || statusFilter || modalityFilter || sexFilter)
 
   return (
     <>
@@ -265,6 +269,13 @@ export function StudentsList() {
               <select aria-label="Modalidade" value={modalityFilter} onChange={(e) => { setModalityFilter(e.target.value); setPage(0) }}>
                 <option value="">Modalidade (todas)</option>
                 {MODALITY_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+              <ChevronDown size={15} />
+            </label>
+            <label className="compact-select">
+              <select aria-label="Sexo" value={sexFilter} onChange={(e) => { setSexFilter(e.target.value); setPage(0) }}>
+                <option value="">Sexo (todos)</option>
+                {SEX_FILTER_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
               </select>
               <ChevronDown size={15} />
             </label>
@@ -457,6 +468,12 @@ export function StudentForm() {
           </Field>
         </FormSection>
 
+        <FormSection title="Saúde e alimentação" description="Informações importantes para a segurança do aluno durante as atividades.">
+          <Field label="Alergias" wide><textarea rows={3} maxLength={255} placeholder="Ex.: medicamentos, picada de insetos, protetor solar. Deixe em branco se não houver." {...text('allergies')} /></Field>
+          <Field label="Limitações físicas" wide><textarea rows={3} maxLength={255} placeholder="Ex.: problema cardíaco, asma, restrição de movimento. Deixe em branco se não houver." {...text('physicalLimitations')} /></Field>
+          <Field label="Alimentos que não pode comer" wide><textarea rows={3} maxLength={255} placeholder="Ex.: lactose, glúten, amendoim. Deixe em branco se não houver." {...text('foodRestrictions')} /></Field>
+        </FormSection>
+
         <FormSection title="Informações adicionais">
           <Field label="Observações" wide><textarea rows={4} maxLength={255} placeholder="Informações relevantes para a equipe." {...text('notes')} /></Field>
           <Field label="Informações importantes" wide><textarea rows={4} maxLength={255} placeholder="Cuidados, restrições ou informações adicionais." {...text('importantInformation')} /></Field>
@@ -612,6 +629,15 @@ export function StudentDetails() {
             ['Turma', student.classGroup],
             ['Data de entrada', formatDate(student.startDate)],
             ['Cadastrado em', formatDate(student.createdAt)],
+          ]} />
+        </section>
+
+        <section className="card detail-card">
+          <h2>Saúde e alimentação</h2>
+          <DetailList items={[
+            ['Alergias', student.allergies, true],
+            ['Limitações físicas', student.physicalLimitations, true],
+            ['Alimentos que não pode comer', student.foodRestrictions, true],
           ]} />
         </section>
 

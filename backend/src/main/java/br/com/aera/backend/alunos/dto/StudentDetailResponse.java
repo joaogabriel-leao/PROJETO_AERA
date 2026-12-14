@@ -34,6 +34,9 @@ public record StudentDetailResponse(
         StudentStatus status,
         String notes,
         String importantInformation,
+        String allergies,
+        String physicalLimitations,
+        String foodRestrictions,
         OffsetDateTime createdAt
 ) {
     public static StudentDetailResponse from(Student student) {
@@ -64,6 +67,9 @@ public record StudentDetailResponse(
                 student.getStatus(),
                 student.getNotes(),
                 student.getImportantInformation(),
+                student.getAllergies(),
+                student.getPhysicalLimitations(),
+                student.getFoodRestrictions(),
                 student.getCreatedAt()
         );
     }

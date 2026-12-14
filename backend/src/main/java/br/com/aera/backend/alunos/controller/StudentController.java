@@ -53,7 +53,7 @@ public class StudentController {
     }
 
     /**
-     * GET /api/alunos?search=texto&amp;status=ATIVO&amp;modality=Surf&amp;page=0&amp;size=20.
+     * GET /api/alunos?search=texto&amp;status=ATIVO&amp;modality=Surf&amp;sex=Feminino&amp;page=0&amp;size=20.
      * Busca em nome, codigo e responsavel; filtros combinados com AND.
      * Retorna 200 com content, page, size, totalElements e totalPages.
      * Pagina inicial zero; tamanho entre 1 e 100; ordenacao por codigo.
@@ -63,9 +63,10 @@ public class StudentController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) StudentStatus status,
             @RequestParam(required = false) String modality,
+            @RequestParam(required = false) String sex,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return service.list(search, status, modality, page, size);
+        return service.list(search, status, modality, sex, page, size);
     }
 
     /** GET /api/alunos/relatorio: planilha Excel (.xlsx, download) com todos os alunos cadastrados. */

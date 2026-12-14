@@ -92,6 +92,15 @@ public record StudentCreateRequest(
         String notes,
 
         @Size(max = 255, message = "Informações importantes: máximo de 255 caracteres. Reduza o texto.")
-        String importantInformation
+        String importantInformation,
+
+        @Size(max = 255, message = "Alergias: máximo de 255 caracteres. Reduza o texto.")
+        String allergies,
+
+        @Size(max = 255, message = "Limitações físicas: máximo de 255 caracteres. Reduza o texto.")
+        String physicalLimitations,
+
+        @Size(max = 255, message = "Restrições alimentares: máximo de 255 caracteres. Reduza o texto.")
+        String foodRestrictions
 ) {
 }

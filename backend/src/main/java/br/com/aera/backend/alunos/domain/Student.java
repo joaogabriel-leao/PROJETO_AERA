@@ -107,6 +107,15 @@ public class Student {
     @Column(length = 2000)
     private String importantInformation;
 
+    @Column(length = 2000)
+    private String allergies;
+
+    @Column(length = 2000)
+    private String physicalLimitations;
+
+    @Column(length = 2000)
+    private String foodRestrictions;
+
     /** Data de cadastro gerada na insercao e preservada nas atualizacoes. */
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -328,6 +337,30 @@ public class Student {
 
     public void setImportantInformation(String importantInformation) {
         this.importantInformation = importantInformation;
+    }
+
+    public String getAllergies() {
+        return allergies;
+    }
+
+    public void setAllergies(String allergies) {
+        this.allergies = allergies;
+    }
+
+    public String getPhysicalLimitations() {
+        return physicalLimitations;
+    }
+
+    public void setPhysicalLimitations(String physicalLimitations) {
+        this.physicalLimitations = physicalLimitations;
+    }
+
+    public String getFoodRestrictions() {
+        return foodRestrictions;
+    }
+
+    public void setFoodRestrictions(String foodRestrictions) {
+        this.foodRestrictions = foodRestrictions;
     }
 
     public OffsetDateTime getCreatedAt() {

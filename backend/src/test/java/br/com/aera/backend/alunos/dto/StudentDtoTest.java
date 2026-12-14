@@ -169,7 +169,8 @@ class StudentDtoTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"address,60", "neighborhood,20", "city,20", "guardianName,60", "classGroup,25", "fullName,65", "notes,255", "importantInformation,255"})
+    @CsvSource({"address,60", "neighborhood,20", "city,20", "guardianName,60", "classGroup,25", "fullName,65", "notes,255", "importantInformation,255",
+            "allergies,255", "physicalLimitations,255", "foodRestrictions,255"})
     void deveRespeitarLimitesDeArmazenamentoNosDoisContratos(String field, int limit) throws Exception {
         ObjectNode payload = cadastroMinimo().put(field, "x".repeat(limit));
 
@@ -211,7 +212,10 @@ class StudentDtoTest {
         assertThat(json.get("startDate").asText()).isEqualTo("2026-01-10");
         assertThat(json.get("createdAt").asText()).isEqualTo("2026-01-10T12:00:00Z");
         assertThat(json.has("age")).isFalse();
-        assertThat(json.size()).isEqualTo(27);
+        assertThat(json.size()).isEqualTo(30);
+        assertThat(json.has("allergies")).isTrue();
+        assertThat(json.has("physicalLimitations")).isTrue();
+        assertThat(json.has("foodRestrictions")).isTrue();
     }
 
     @ParameterizedTest
