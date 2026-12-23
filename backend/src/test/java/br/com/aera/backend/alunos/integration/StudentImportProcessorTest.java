@@ -109,6 +109,71 @@ class StudentImportProcessorTest {
     }
 
     @Test
+    void importaRespostasCompletasVaziasEParciaisParaAdultosEMenores() {
+        var healthMapper = new SheetRowMapper(SheetRowMapperTest.healthHeaders());
+        int index = 0;
+        for (boolean minor : List.of(false, true)) {
+            for (var health : List.of(List.of("Alergia ficticia", "Restricao ficticia", "Deficiencia ficticia"),
+                    List.of("", " ", ""), List.of("", "Restricao parcial", ""))) {
+                var values = cells("saude" + index, minor);
+                values.set(1, "Pessoa Ficticia " + index++);
+                values.addAll(health);
+                var response = healthMapper.row("origem-ficticia", values);
+                assertThat(processor.process(healthMapper, response)).isEqualTo("PROCESSED");
+                var record = records.findById(response.responseKey()).orElseThrow();
+                var student = students.findById(record.getStudentId()).orElseThrow();
+                assertThat(student.getAllergies()).isEqualTo(health.get(0).isBlank() ? null : health.get(0));
+                assertThat(student.getFoodRestrictions()).isEqualTo(health.get(1).isBlank() ? null : health.get(1));
+                assertThat(student.getDisability()).isEqualTo(health.get(2).isBlank() ? null : health.get(2));
+                assertThat(student.getPhysicalLimitations()).isNull();
+            }
+        }
+        assertThat(students.count()).isEqualTo(6);
+    }
+
+    @Test
+    void validaLimitesEReprocessaSaudeCorrigidaSemCadastrarParcialmente() {
+        var healthMapper = new SheetRowMapper(SheetRowMapperTest.healthHeaders());
+        for (int field = 0; field < 3; field++) {
+            var values = cells("limite" + field, false);
+            values.set(1, "Pessoa Limite " + field);
+            values.addAll(List.of("", "", ""));
+            values.set(8 + field, "x".repeat(256));
+            var invalid = healthMapper.row("origem-ficticia", values);
+            assertThat(processor.process(healthMapper, invalid)).isEqualTo("INVALID");
+            assertThat(students.count()).isEqualTo(field);
+            values.set(8 + field, "x".repeat(255));
+            var corrected = healthMapper.row("origem-ficticia", values);
+            assertThat(corrected.responseKey()).isEqualTo(invalid.responseKey());
+            assertThat(processor.process(healthMapper, corrected)).isEqualTo("PROCESSED");
+            assertThat(records.findById(corrected.responseKey()).orElseThrow().getAttempts()).isEqualTo(2);
+        }
+        assertThat(students.count()).isEqualTo(3);
+    }
+
+    @Test
+    void novasRespostasNaoAlteramConcluidosDeduplicacaoOuExclusoes() {
+        var original = row("t1", false);
+        assertThat(processor.process(mapper, original)).isEqualTo("PROCESSED");
+        var studentId = students.findAll().getFirst().getId();
+        var healthMapper = new SheetRowMapper(SheetRowMapperTest.healthHeaders());
+        var values = cells("t1", false);
+        values.addAll(List.of("Alergia ficticia", "Restricao ficticia", "Deficiencia ficticia"));
+        var changed = healthMapper.row("origem-ficticia", values);
+        assertThat(changed.responseKey()).isEqualTo(original.responseKey());
+        assertThat(changed.payloadHash()).isNotEqualTo(original.payloadHash());
+        assertThat(processor.process(healthMapper, changed)).isEqualTo("SKIPPED");
+        assertThat(students.findById(studentId).orElseThrow().getDisability()).isNull();
+        values.set(0, "t2");
+        assertThat(processor.process(healthMapper, healthMapper.row("origem-ficticia", values))).isEqualTo("DUPLICATE");
+        studentService.delete(studentId);
+        assertThat(processor.process(healthMapper, changed)).isEqualTo("SKIPPED");
+        values.set(0, "t3");
+        assertThat(processor.process(healthMapper, healthMapper.row("origem-ficticia", values))).isEqualTo("DUPLICATE");
+        assertThat(students.count()).isZero();
+    }
+
+    @Test
     void duasInstanciasNaoCriamMesmoAlunoConcorrentemente() throws Exception {
         var second = new StudentImportProcessor(records, studentService, transactions);
         try (var pool = Executors.newFixedThreadPool(2)) {

@@ -417,6 +417,37 @@ class StudentServiceTest {
         }
     }
 
+    @Test
+    void devePersistirEditarPreservarELimparSaudeSemAlterarRelatorio() {
+        var saved = service.create(createRequest(Map.of("allergies", "Alergia ficticia",
+                "foodRestrictions", "Intolerancia ficticia", "disability", "Deficiencia ficticia",
+                "physicalLimitations", "Limitacao independente")));
+        var entity = repository.findById(saved.id()).orElseThrow();
+        assertThat(entity.getDisability()).isEqualTo("Deficiencia ficticia");
+        assertThat(service.getById(saved.id()).allergies()).isEqualTo("Alergia ficticia");
+        assertThat(service.getById(saved.id()).foodRestrictions()).isEqualTo("Intolerancia ficticia");
+        var updated = service.update(saved.id(), updateRequest(Map.of("disability", "  Outra deficiencia  ")));
+        assertThat(updated.disability()).isEqualTo("Outra deficiencia");
+        assertThat(updated.physicalLimitations()).isEqualTo("Limitacao independente");
+        assertThat(service.update(saved.id(), updateRequest(Map.of())).disability()).isEqualTo("Outra deficiencia");
+        assertThatThrownBy(() -> service.update(saved.id(), updateRequest(Map.of(
+                "disability", "Conflito", "clearFields", List.of("disability")))))
+                .isInstanceOf(IllegalArgumentException.class);
+        var report = service.exportarPlanilha();
+        assertThat(report.cabecalho()).hasSize(27).contains("Alergias", "Limitações físicas", "Restrições alimentares")
+                .doesNotContain("Deficiência", "disability");
+        assertThat(report.linhas().getFirst()).doesNotContain("Outra deficiencia");
+        var cleared = service.update(saved.id(), updateRequest(Map.of("clearFields",
+                List.of("disability", "allergies", "foodRestrictions"))));
+        assertThat(cleared.disability()).isNull();
+        assertThat(cleared.allergies()).isNull();
+        assertThat(cleared.foodRestrictions()).isNull();
+        assertThat(cleared.physicalLimitations()).isEqualTo("Limitacao independente");
+        assertThat(repository.findById(saved.id()).orElseThrow().getDisability()).isNull();
+        service.update(saved.id(), updateRequest(Map.of("disability", "Valor ficticio")));
+        assertThat(service.update(saved.id(), updateRequest(Map.of("disability", "   "))).disability()).isNull();
+    }
+
     private StudentCreateRequest createRequest(Map<String, Object> extra) {
         Map<String, Object> payload = cadastroMinimo();
         payload.putAll(extra);
@@ -456,6 +487,10 @@ class StudentServiceTest {
         payload.put("startDate", "2026-01-10");
         payload.put("notes", "Observacao ficticia");
         payload.put("importantInformation", "Informacao ficticia");
+        payload.put("allergies", "Alergia ficticia");
+        payload.put("physicalLimitations", "Limitacao ficticia");
+        payload.put("foodRestrictions", "Restricao ficticia");
+        payload.put("disability", "Deficiencia ficticia");
         return payload;
     }
 }

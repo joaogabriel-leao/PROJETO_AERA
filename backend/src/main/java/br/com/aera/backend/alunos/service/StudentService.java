@@ -77,7 +77,8 @@ public class StudentService {
             "importantInformation",
             "allergies",
             "physicalLimitations",
-            "foodRestrictions");
+            "foodRestrictions",
+            "disability");
 
     private final StudentRepository repository;
     private final TransactionTemplate transactionTemplate;
@@ -143,6 +144,7 @@ public class StudentService {
         student.setAllergies(normalize(request.allergies()));
         student.setPhysicalLimitations(normalize(request.physicalLimitations()));
         student.setFoodRestrictions(normalize(request.foodRestrictions()));
+        student.setDisability(normalize(request.disability()));
         return StudentDetailResponse.from(repository.saveAndFlush(student));
     }
 
@@ -241,6 +243,8 @@ public class StudentService {
                 value -> student.setPhysicalLimitations(normalize(value)));
         applyOptional("foodRestrictions", request.foodRestrictions(), clearFields,
                 value -> student.setFoodRestrictions(normalize(value)));
+        applyOptional("disability", request.disability(), clearFields,
+                value -> student.setDisability(normalize(value)));
         validateRequiredAfterUpdate(student);
         return StudentDetailResponse.from(repository.saveAndFlush(student));
     }

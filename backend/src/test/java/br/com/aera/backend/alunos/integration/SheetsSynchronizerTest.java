@@ -33,6 +33,17 @@ class SheetsSynchronizerTest {
     }
 
     @Test
+    void divergenciaSomenteEmSaudeTambemTornaCarimboAmbiguo() {
+        var client = mock(SheetsClient.class);
+        var processor = mock(StudentImportProcessor.class);
+        when(client.readRows()).thenReturn(List.of(SheetRowMapperTest.healthHeaders(),
+                List.of("t1", "Pessoa Ficticia", "2000-01-01", "", "00000000000", "Feminino", "", "", "", "", "Valor um"),
+                List.of("t1", "Pessoa Ficticia", "2000-01-01", "", "00000000000", "Feminino", "", "", "", "", "Valor dois")));
+        new SheetsSynchronizer(client, processor, "fake").synchronize();
+        verifyNoInteractions(processor);
+    }
+
+    @Test
     void desabilitadaPorPadraoMesmoEmDev() {
         new ApplicationContextRunner().withUserConfiguration(SheetsIntegrationConfig.class)
                 .withPropertyValues("spring.profiles.active=dev")

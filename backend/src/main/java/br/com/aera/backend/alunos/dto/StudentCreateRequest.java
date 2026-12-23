@@ -101,6 +101,9 @@ public record StudentCreateRequest(
         String physicalLimitations,
 
         @Size(max = 255, message = "Restrições alimentares: máximo de 255 caracteres. Reduza o texto.")
-        String foodRestrictions
+        String foodRestrictions,
+
+        @Size(max = 255, message = "Deficiência: máximo de 255 caracteres. Reduza o texto.")
+        String disability
 ) {
 }

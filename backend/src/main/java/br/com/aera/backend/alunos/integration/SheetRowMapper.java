@@ -8,6 +8,7 @@ import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -27,17 +28,26 @@ public final class SheetRowMapper {
             "guardianName", List.of("Nome do responsavel", "Nome completo do responsavel",
                     "Nome do responsavel (Para menores de idade)"),
             "guardianPhone", List.of("Telefone do responsavel", "Telefone do responsavel (Para menores de idade)"));
+    private static final Map<String, List<String>> OPTIONAL_ALIASES = Map.of(
+            "allergies", List.of("O aluno possui alguma alergia? Se sim, qual?"),
+            "foodRestrictions", List.of("O aluno possui alguma intolerância ou restrição alimentar? Se sim, qual?"),
+            "disability", List.of("O aluno possui alguma deficiência? Se sim, qual?"));
     private final Map<String, Integer> columns = new HashMap<>();
 
     public SheetRowMapper(List<String> headers) {
-        ALIASES.forEach((field, aliases) -> {
+        registerColumns(headers, ALIASES, true);
+        registerColumns(headers, OPTIONAL_ALIASES, false);
+    }
+
+    private void registerColumns(List<String> headers, Map<String, List<String>> mappings, boolean required) {
+        mappings.forEach((field, aliases) -> {
             for (int i = 0; i < headers.size(); i++) {
                 String header = headerKey(headers.get(i));
                 if (aliases.stream().map(SheetRowMapper::headerKey).anyMatch(header::equals)) {
                     if (columns.put(field, i) != null) throw new IllegalArgumentException("Cabecalhos ambiguos.");
                 }
             }
-            if (!columns.containsKey(field)) throw new IllegalArgumentException("Cabecalho obrigatorio ausente.");
+            if (required && !columns.containsKey(field)) throw new IllegalArgumentException("Cabecalho obrigatorio ausente.");
         });
     }
 
@@ -48,7 +58,14 @@ public final class SheetRowMapper {
     public Row row(String source, List<String> cells) {
         Map<String, String> values = new HashMap<>();
         columns.forEach((field, index) -> values.put(field, index < cells.size() ? cells.get(index).strip() : ""));
-        String payload = hash(ALIASES.keySet().stream().sorted().map(values::get).toArray(String[]::new));
+        // Campos opcionais vazios preservam o fingerprint de planilhas anteriores.
+        OPTIONAL_ALIASES.keySet().forEach(field -> values.putIfAbsent(field, ""));
+        List<String> payloadValues = new ArrayList<>(ALIASES.keySet().stream().sorted().map(values::get).toList());
+        OPTIONAL_ALIASES.keySet().stream().sorted().filter(field -> !values.get(field).isBlank()).forEach(field -> {
+            payloadValues.add(field);
+            payloadValues.add(values.get(field));
+        });
+        String payload = hash(payloadValues.toArray(String[]::new));
         String timestamp = values.get("timestamp");
         String key = timestamp.isBlank() ? hash(source, "missing-timestamp", payload) : hash(source, timestamp);
         return new Row(key, payload, timestamp, Map.copyOf(values));
@@ -61,7 +78,8 @@ public final class SheetRowMapper {
                 null, null, null, null, null, null, phone(f.get("phone")), null,
                 blankToNull(f.get("email")), blankToNull(f.get("guardianName")), null,
                 phone(f.get("guardianPhone")), null, null, null, null, null, null,
-                StudentStatus.ATIVO, null, null, null, null, null);
+                StudentStatus.ATIVO, null, null, blankToNull(f.get("allergies")), null,
+                blankToNull(f.get("foodRestrictions")), blankToNull(f.get("disability")));
     }
 
     public static String studentKey(StudentCreateRequest request) {
