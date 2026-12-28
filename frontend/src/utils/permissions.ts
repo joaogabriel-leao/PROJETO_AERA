@@ -9,11 +9,12 @@ import type { UserRole } from '../types'
 export type Permission =
   | 'alunos:ler' | 'alunos:editar'
   | 'patrimonio:ler' | 'patrimonio:editar'
+  | 'patrocinadores:ler' | 'patrocinadores:editar'
   | 'usuarios:gerenciar'
 
 const permissions: Record<UserRole, Permission[]> = {
-  ADMIN: ['alunos:ler', 'alunos:editar', 'patrimonio:ler', 'patrimonio:editar', 'usuarios:gerenciar'],
-  SECRETARIA: ['alunos:ler', 'alunos:editar', 'patrimonio:ler', 'patrimonio:editar'],
+  ADMIN: ['alunos:ler', 'alunos:editar', 'patrimonio:ler', 'patrimonio:editar', 'patrocinadores:ler', 'patrocinadores:editar', 'usuarios:gerenciar'],
+  SECRETARIA: ['alunos:ler', 'alunos:editar', 'patrimonio:ler', 'patrimonio:editar', 'patrocinadores:ler', 'patrocinadores:editar'],
 }
 
 export function can(role: UserRole | undefined, permission: Permission) {

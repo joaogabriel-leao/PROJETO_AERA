@@ -2,6 +2,7 @@ import {
   Archive,
   BarChart3,
   GraduationCap,
+  HandHeart,
   LayoutDashboard,
   Lock,
   Settings,
@@ -18,6 +19,7 @@ import LoginPage from "./pages/Login";
 import ChangePasswordPage from "./pages/Login/ChangePasswordPage";
 import { StudentsList, StudentForm, StudentDetails } from "./pages/Alunos";
 import { AssetsList, AssetForm, AssetDetails } from "./pages/Patrimonio";
+import { SponsorsList, SponsorForm, SponsorDetails } from "./pages/Patrocinadores";
 import Reports from "./pages/Relatorios";
 import SettingsPage from "./pages/Configuracoes";
 import type { NavigationItem } from "./types";
@@ -27,6 +29,7 @@ const navigation: (NavigationItem & { permission?: Permission })[] = [
   { label: "Visão Geral", href: "/", icon: LayoutDashboard },
   { label: "Alunos", href: "/alunos", icon: GraduationCap, permission: "alunos:ler" },
   { label: "Patrimônio", href: "/patrimonio", icon: Archive, permission: "patrimonio:ler" },
+  { label: "Patrocinadores", href: "/patrocinadores", icon: HandHeart, permission: "patrocinadores:ler" },
   { label: "Relatórios", href: "/relatorios", icon: BarChart3 },
   { label: "Configurações", href: "/configuracoes", icon: Settings, permission: "usuarios:gerenciar" },
 ];
@@ -91,9 +94,14 @@ export default function App() {
               <Route path="/alunos/:id" element={guard("alunos:ler", <StudentDetails />)} />
               <Route path="/alunos/:id/editar" element={guard("alunos:editar", <StudentForm />)} />
               <Route path="/patrimonio" element={guard("patrimonio:ler", <AssetsList />)} />
+              <Route path="/patrimonio/arquivados" element={guard("patrimonio:ler", <AssetsList key="arquivados" archived />)} />
               <Route path="/patrimonio/novo" element={guard("patrimonio:editar", <AssetForm />)} />
               <Route path="/patrimonio/:id" element={guard("patrimonio:ler", <AssetDetails />)} />
               <Route path="/patrimonio/:id/editar" element={guard("patrimonio:editar", <AssetForm />)} />
+              <Route path="/patrocinadores" element={guard("patrocinadores:ler", <SponsorsList />)} />
+              <Route path="/patrocinadores/novo" element={guard("patrocinadores:editar", <SponsorForm />)} />
+              <Route path="/patrocinadores/:id" element={guard("patrocinadores:ler", <SponsorDetails />)} />
+              <Route path="/patrocinadores/:id/editar" element={guard("patrocinadores:editar", <SponsorForm />)} />
               <Route path="/relatorios" element={<Reports />} />
               <Route path="/configuracoes" element={guard("usuarios:gerenciar", <SettingsPage />)} />
             </Routes>

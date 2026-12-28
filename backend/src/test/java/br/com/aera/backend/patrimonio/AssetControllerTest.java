@@ -370,6 +370,67 @@ class AssetControllerTest {
                 .andExpect(jsonPath("$.message", is(notNullValue())));
     }
 
+    @Test
+    void deveArquivarItemSemExcluirEFiltrarListagens() throws Exception {
+        String arquivadoId = criarEObterId(payloadCompleto("Projetor antigo", "Eletronico", "DISPONIVEL"));
+        criarItem(payloadCompleto("Projetor novo", "Eletronico", "DISPONIVEL"));
+
+        mockMvc.perform(patch("/patrimonio/{id}", arquivadoId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"archived\": true }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.archived", is(true)))
+                // Arquivar nao muda a situacao do item:
+                .andExpect(jsonPath("$.status", is("DISPONIVEL")));
+
+        // Listagem padrao mostra somente os ativos:
+        mockMvc.perform(get("/patrimonio"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements", is(1)))
+                .andExpect(jsonPath("$.content[0].name", is("Projetor novo")));
+
+        // Listagem de arquivados mostra somente o arquivado:
+        mockMvc.perform(get("/patrimonio").param("archived", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements", is(1)))
+                .andExpect(jsonPath("$.content[0].name", is("Projetor antigo")))
+                .andExpect(jsonPath("$.content[0].archived", is(true)));
+
+        // O item arquivado continua acessivel pelo id:
+        mockMvc.perform(get("/patrimonio/{id}", arquivadoId))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void deveDesarquivarItem() throws Exception {
+        String id = criarEObterId(payloadCompleto("Mesa", "Movel", "DISPONIVEL"));
+        mockMvc.perform(patch("/patrimonio/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"archived\": true }"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(patch("/patrimonio/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"archived\": false }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.archived", is(false)));
+
+        mockMvc.perform(get("/patrimonio"))
+                .andExpect(jsonPath("$.totalElements", is(1)));
+    }
+
+    @Test
+    void resumoNaoDeveContarItensArquivados() throws Exception {
+        criarItem(payloadCompleto("A", "Movel", "DISPONIVEL"));
+        String arquivadoId = criarEObterId(payloadCompleto("B", "Movel", "DISPONIVEL"));
+        mockMvc.perform(patch("/patrimonio/{id}", arquivadoId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"archived\": true }"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/patrimonio/resumo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total", is(1)))
+                .andExpect(jsonPath("$.available", is(1)));
+    }
+
     // ---- helpers ----
     private MvcResult criarItem(String json) throws Exception {
         return mockMvc.perform(post("/patrimonio")

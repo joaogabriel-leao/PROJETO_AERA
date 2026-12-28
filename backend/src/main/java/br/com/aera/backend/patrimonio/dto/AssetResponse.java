@@ -27,7 +27,10 @@ public record AssetResponse(
         LocalDate acquisitionDate,
         BigDecimal acquisitionValue,
         String supplier,
-        String notes
+        String notes,
+        boolean archived,
+        String sponsorId,
+        String sponsorName
 ) {
 
     /** Converte uma entidade {@link Asset} em DTO de resposta. */
@@ -46,7 +49,10 @@ public record AssetResponse(
                 asset.getAcquisitionDate(),
                 asset.getAcquisitionValue(),
                 asset.getSupplier(),
-                asset.getNotes()
+                asset.getNotes(),
+                asset.isArchived(),
+                asset.getSponsor() == null ? null : asset.getSponsor().getId().toString(),
+                asset.getSponsor() == null ? null : asset.getSponsor().getName()
         );
     }
 }

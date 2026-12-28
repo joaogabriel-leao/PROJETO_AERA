@@ -11,11 +11,10 @@ O sistema agora só pode ser usado por membros da instituição que tenham login
 
 ### Perfis
 
-| Perfil | Alunos | Patrimônio | Financeiro | Gerenciar usuários |
-|--------|--------|------------|------------|--------------------|
-| **ADMIN** | ler e editar | ler e editar | ler e editar | sim |
-| **SECRETARIA** | ler e editar | ler e editar | não | não |
-| **FINANCEIRO** | somente leitura | não | ler e editar | não |
+| Perfil | Alunos | Patrimônio | Gerenciar usuários |
+|--------|--------|------------|--------------------|
+| **ADMIN** | ler e editar | ler e editar | sim |
+| **SECRETARIA** | ler e editar | ler e editar | não |
 
 ---
 
@@ -150,7 +149,7 @@ backend/src/main/java/br/com/aera/backend/auth/security/SecurityConfig.java
 ```
 Exemplo:
 ```java
-.requestMatchers(mvc.pattern("/financeiro/**")).hasAnyRole(ADMIN, FINANCEIRO)
+.requestMatchers(mvc.pattern("/patrimonio/**")).hasAnyRole(ADMIN, SECRETARIA)
 ```
 Sem essa regra, o endpoint responde **403**. É de propósito: esquecer a regra não deixa nada aberto.
 
@@ -183,7 +182,7 @@ Continue usando `request()` de `services/http.ts`. O cookie, o token CSRF e o re
 | "Whitelabel Error Page" 403 no console do H2 | Navegador logado com usuário que não é ADMIN | Entrar como ADMIN ou testar o outro usuário em janela anônima (seção 5) |
 | Usuário criado "sumiu" | O H2 é zerado ao reiniciar o backend | Esperado em dev: cadastrar de novo |
 | Erro 403 em uma rota nova | Rota sem regra no `SecurityConfig` | Adicionar a regra (seção 6) |
-| Não vejo o menu Financeiro/Patrimônio | Seu perfil não tem acesso | Pedir ao ADMIN para ajustar o perfil |
+| Não vejo o menu Patrimônio | Seu perfil não tem acesso | Pedir ao ADMIN para ajustar o perfil |
 
 ---
 
@@ -220,7 +219,7 @@ não convém deixar uma senha guardada à toa.
 **Passo 7. O administrador cadastra a equipe** em **Configurações → Usuários**:
 1. primeiro, **um segundo administrador**, para alguém sempre conseguir
    recuperar o acesso se um admin esquecer a senha;
-2. depois, a secretaria e o financeiro, cada um com o seu perfil.
+2. depois, a secretaria, com o perfil SECRETARIA.
 
 **Passo 8. Cada pessoa faz o primeiro acesso** com a senha temporária recebida
 e cria a própria senha.

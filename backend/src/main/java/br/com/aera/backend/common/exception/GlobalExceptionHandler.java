@@ -1,6 +1,7 @@
 package br.com.aera.backend.common.exception;
 
 import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -67,6 +68,17 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex) {
         return build(HttpStatus.BAD_REQUEST,
                 "Corpo da requisicao ausente ou em formato invalido.");
+    }
+
+    /**
+     * Violacao de integridade no banco (ex.: CNPJ duplicado cadastrado ao mesmo tempo por
+     * dois usuarios, ou exclusao de registro em uso) -> 409 com motivo legivel.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
+        return build(HttpStatus.CONFLICT,
+                "Não foi possível concluir: este registro conflita com outro já existente ou está em uso. "
+                        + "Atualize a página e tente novamente.");
     }
 
     /** Qualquer outra excecao nao prevista -> 500 Internal Server Error. */

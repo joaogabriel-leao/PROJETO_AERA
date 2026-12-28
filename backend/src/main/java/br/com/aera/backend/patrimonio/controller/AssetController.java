@@ -51,6 +51,7 @@ public class AssetController {
      * @param status    filtro por situacao (opcional)
      * @param condition filtro por estado de conservacao (opcional)
      * @param location  filtro por localizacao (opcional)
+     * @param archived  true lista os arquivados; false (padrao) lista os ativos
      * @param page      numero da pagina, base 0 (padrao 0)
      * @param size      itens por pagina (padrao 20)
      */
@@ -61,10 +62,11 @@ public class AssetController {
             @RequestParam(required = false) AssetStatus status,
             @RequestParam(required = false) AssetCondition condition,
             @RequestParam(required = false) String location,
+            @RequestParam(defaultValue = "false") boolean archived,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
-        return service.list(search, category, status, condition, location, page, size);
+        return service.list(search, category, status, condition, location, archived, page, size);
     }
 
     /** GET /api/patrimonio/relatorio: planilha Excel (.xlsx, download) com todos os itens cadastrados. */

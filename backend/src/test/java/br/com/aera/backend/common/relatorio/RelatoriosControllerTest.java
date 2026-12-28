@@ -3,6 +3,7 @@ package br.com.aera.backend.common.relatorio;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -33,6 +34,9 @@ class RelatoriosControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     @Test
     void relatorioDeAlunosBaixaPlanilhaComOsCadastrados() throws Exception {
@@ -88,6 +92,84 @@ class RelatoriosControllerTest {
             assertThat(linha.getCell(indiceDaColuna(aba, "Data de aquisição")).getLocalDateTimeCellValue().toLocalDate())
                     .isEqualTo(LocalDate.of(2024, 1, 10));
             assertThat(linha.getCell(indiceDaColuna(aba, "Valor de aquisição")).getNumericCellValue()).isEqualTo(1234.5);
+        }
+    }
+
+    @Test
+    void relatorioDePatrimonioMostraSeOItemEstaArquivado() throws Exception {
+        MvcResult criado = mockMvc.perform(post("/patrimonio").contentType(MediaType.APPLICATION_JSON).content("""
+                        { "name": "Cadeira Arquivada Relatorio", "description": "Cadeira", "category": "Movel",
+                          "quantity": 1, "unit": "Unidade", "condition": "BOM", "status": "DISPONIVEL",
+                          "acquisitionDate": "2024-01-10" }
+                        """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String id = objectMapper.readTree(criado.getResponse().getContentAsString()).get("id").asText();
+        mockMvc.perform(patch("/patrimonio/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"archived\": true }"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/patrimonio").contentType(MediaType.APPLICATION_JSON).content("""
+                        { "name": "Mesa Ativa Relatorio", "description": "Mesa", "category": "Movel",
+                          "quantity": 1, "unit": "Unidade", "condition": "BOM", "status": "DISPONIVEL",
+                          "acquisitionDate": "2024-01-10" }
+                        """))
+                .andExpect(status().isCreated());
+
+        MvcResult resultado = mockMvc.perform(get("/patrimonio/relatorio"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        try (XSSFWorkbook wb = abrir(resultado)) {
+            Sheet aba = wb.getSheet("Patrimônio");
+            Row arquivado = linhaComValor(aba, "Item", "Cadeira Arquivada Relatorio");
+            assertThat(textoDaColuna(arquivado, aba, "Arquivado")).isEqualTo("Sim");
+            Row ativo = linhaComValor(aba, "Item", "Mesa Ativa Relatorio");
+            assertThat(textoDaColuna(ativo, aba, "Arquivado")).isEqualTo("Não");
+        }
+    }
+
+    @Test
+    void relatorioDePatrocinadoresBaixaPlanilhaComOsCadastrados() throws Exception {
+        mockMvc.perform(post("/patrocinadores").contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"Empresa Relatorio Doadora\", \"cnpj\": \"12.345.678/0001-90\", \"contactName\": \"Ana\" }"))
+                .andExpect(status().isCreated());
+
+        MvcResult resultado = mockMvc.perform(get("/patrocinadores/relatorio"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString(XLSX)))
+                .andExpect(header().string("Content-Disposition", containsString("patrocinadores-")))
+                .andReturn();
+
+        try (XSSFWorkbook wb = abrir(resultado)) {
+            Sheet aba = wb.getSheet("Patrocinadores");
+            Row linha = linhaComValor(aba, "Empresa", "Empresa Relatorio Doadora");
+            assertThat(textoDaColuna(linha, aba, "CNPJ")).isEqualTo("12345678000190");
+            assertThat(textoDaColuna(linha, aba, "Responsável")).isEqualTo("Ana");
+        }
+    }
+
+    @Test
+    void relatorioDePatrimonioMostraOPatrocinadorDoItem() throws Exception {
+        MvcResult patrocinador = mockMvc.perform(post("/patrocinadores").contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"Doadora Planilha\" }"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String sponsorId = objectMapper.readTree(patrocinador.getResponse().getContentAsString()).get("id").asText();
+        mockMvc.perform(post("/patrimonio").contentType(MediaType.APPLICATION_JSON).content("""
+                        { "name": "Item Doado Relatorio", "description": "Doado", "category": "Movel",
+                          "quantity": 1, "unit": "Unidade", "condition": "BOM", "status": "DISPONIVEL",
+                          "acquisitionDate": "2024-01-10", "sponsorId": "%s" }
+                        """.formatted(sponsorId)))
+                .andExpect(status().isCreated());
+
+        MvcResult resultado = mockMvc.perform(get("/patrimonio/relatorio"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        try (XSSFWorkbook wb = abrir(resultado)) {
+            Sheet aba = wb.getSheet("Patrimônio");
+            Row doado = linhaComValor(aba, "Item", "Item Doado Relatorio");
+            assertThat(textoDaColuna(doado, aba, "Patrocinador")).isEqualTo("Doadora Planilha");
         }
     }
 

@@ -51,6 +51,7 @@ import org.springframework.web.servlet.handler.HandlerMappingIntrospector;
  *  /alunos  (GET)  |  sim  |    sim
  *  /alunos  (escr.)|  sim  |    sim
  *  /patrimonio     |  sim  |    sim
+ *  /patrocinadores |  sim  |    sim
  *  /instituicao    |  sim  |    nao
  *  /usuarios       |  sim  |    nao
  * </pre>
@@ -115,6 +116,8 @@ public class SecurityConfig {
                     .requestMatchers(mvc.pattern("/alunos/**")).hasAnyRole(ADMIN, SECRETARIA)
 
                     .requestMatchers(mvc.pattern("/patrimonio/**")).hasAnyRole(ADMIN, SECRETARIA)
+
+                    .requestMatchers(mvc.pattern("/patrocinadores/**")).hasAnyRole(ADMIN, SECRETARIA)
 
                     .requestMatchers(mvc.pattern(HttpMethod.GET, "/visao-geral")).authenticated()
 

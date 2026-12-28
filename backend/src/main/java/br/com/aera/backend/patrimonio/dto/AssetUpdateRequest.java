@@ -49,6 +49,13 @@ public record AssetUpdateRequest(
         String supplier,
 
         @Size(max = 255, message = "Observações: máximo de 255 caracteres. Reduza o texto.")
-        String notes
+        String notes,
+
+        /** true arquiva o item; false o desarquiva. Ausente = nao altera. */
+        Boolean archived,
+
+        /** Id do patrocinador. Vazio remove o vinculo; ausente (null) = nao altera. */
+        @Size(max = 36, message = "Patrocinador inválido. Escolha novamente na lista.")
+        String sponsorId
 ) {
 }

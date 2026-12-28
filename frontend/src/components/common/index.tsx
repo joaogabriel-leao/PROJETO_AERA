@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { ChevronDown, Download, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Download, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "../../utils/cn";
 import type { StatusTone } from "../../types";
 
@@ -310,7 +310,35 @@ export function DropdownMenu({
   );
 }
 
-// Aviso verde de operacao concluida com sucesso.
-export function SuccessText({ children }: { children: ReactNode }) {
-  return <p role="status" style={{ color: '#1e7e34', margin: '0 0 1rem', fontWeight: 600, border: '1px solid #1e7e34', borderRadius: 8, padding: '0.75rem 1rem', background: '#e8f5e9' }}>✓ {children}</p>
+// Botao "X" que fecha uma mensagem de feedback sem trocar de tela.
+function CloseMessageButton({ onClose, color }: { onClose: () => void; color: string }) {
+  return (
+    <button type="button" aria-label="Fechar mensagem" onClick={onClose} style={{ background: 'transparent', border: 0, color, cursor: 'pointer', padding: 2, marginLeft: 'auto', display: 'grid', placeItems: 'center' }}>
+      <X size={16} />
+    </button>
+  )
+}
+
+// Aviso verde de operacao concluida com sucesso. Com onClose, mostra o "X" para fechar.
+export function SuccessText({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
+  const style = { color: '#1e7e34', margin: '0 0 1rem', fontWeight: 600, border: '1px solid #1e7e34', borderRadius: 8, padding: '0.75rem 1rem', background: '#e8f5e9' }
+  if (!onClose) return <p role="status" style={style}>✓ {children}</p>
+  return (
+    <p role="status" style={{ ...style, display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+      <span>✓ {children}</span>
+      <CloseMessageButton onClose={onClose} color="#1e7e34" />
+    </p>
+  )
+}
+
+// Aviso vermelho de erro. Com onClose, mostra o "X" para fechar.
+export function ErrorText({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
+  const style = { color: '#c0392b', margin: '0 0 1rem', whiteSpace: 'pre-line' as const, fontWeight: 600, border: '1px solid #c0392b', borderRadius: 8, padding: '0.75rem 1rem', background: '#fdecea' }
+  if (!onClose) return <p role="alert" style={style}>{children}</p>
+  return (
+    <p role="alert" style={{ ...style, display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+      <span>{children}</span>
+      <CloseMessageButton onClose={onClose} color="#c0392b" />
+    </p>
+  )
 }
