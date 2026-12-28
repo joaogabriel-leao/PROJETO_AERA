@@ -3,7 +3,8 @@
 A integração consulta uma planilha privada usando a conta de serviço e o escopo
 `https://www.googleapis.com/auth/spreadsheets.readonly`. Usa somente GET na API
 Sheets, `RestClient` do Spring e `google-auth-library-oauth2-http:1.58.0`.
-Não cria endpoints, não escreve na planilha e não altera o CRUD existente.
+Não cria endpoints nem escreve na planilha. Usa o serviço de cadastro existente;
+a atualização de saúde acrescenta apenas campos opcionais aos contratos do aluno.
 
 ## Ativação externa
 
@@ -70,6 +71,72 @@ de 18 anos exigem nome e telefone do responsável. E-mail continua opcional. Reg
 incompletos ficam inválidos e não geram aluno parcial. Corrigir a mesma resposta
 permite nova tentativa na próxima rodada. Todos os cabeçalhos acima devem existir,
 mesmo quando uma determinada célula puder ficar vazia.
+
+### Perguntas opcionais de saúde e alimentação
+
+O Forms foi atualizado manualmente com somente estas três perguntas. O mapper
+reconhece os títulos completos abaixo, com a mesma normalização de acentos,
+caixa, espaços e pontuação usada nos cabeçalhos anteriores:
+
+| Título da pergunta | Destino |
+| --- | --- |
+| O aluno possui alguma alergia? Se sim, qual? | allergies |
+| O aluno possui alguma intolerância ou restrição alimentar? Se sim, qual? | foodRestrictions |
+| O aluno possui alguma deficiência? Se sim, qual? | disability |
+
+As três colunas são opcionais: planilhas anteriores sem nenhuma delas e
+planilhas com apenas parte delas continuam compatíveis. Células vazias, só
+com espaços ou ausentes ao final de linhas antigas viram `null`. Respostas
+explícitas como “Não possui” são preservadas como texto, sem inferir uma condição
+a partir de uma resposta vazia. Cabeçalhos opcionais reconhecidos duplicados
+continuam sendo rejeitados como ambíguos.
+
+Cada resposta aceita no máximo **255 caracteres**, após remover espaços externos
+na leitura. Recomenda-se configurar o mesmo limite no Forms. Uma resposta com
+256 caracteres torna a linha `INVALID`, sem criar cadastro parcial nem truncar
+informação; sua correção permite nova tentativa na próxima rodada. As demais
+validações obrigatórias e as regras para responsáveis de menores permanecem.
+
+`disability` é um campo próprio, opcional, persistido em coluna de até 255
+caracteres. Está disponível na criação, edição, ficha detalhada e limpeza por
+`clearFields`. O schema segue o mecanismo JPA existente; nenhuma migration ou
+configuração de banco foi adicionada. `physicalLimitations` permanece independente
+e não é preenchido por nenhuma dessas perguntas. Não foi adicionada pergunta
+sobre limitações físicas.
+
+### Compatibilidade e privacidade dos novos campos
+
+As chaves da resposta (origem e carimbo) e da identidade (nome e nascimento)
+permanecem iguais. O hash de conteúdo preserva o formato anterior quando as três
+respostas estão vazias ou ausentes; respostas opcionais preenchidas participam
+da comparação de conteúdo, inclusive na detecção de carimbos ambíguos. Sem
+carimbo, alterações no conteúdo continuam podendo produzir outro registro
+inválido, como já ocorria com os campos anteriores.
+
+`PROCESSED` e `DUPLICATE` continuam concluídos: preencher ou alterar essas colunas
+posteriormente não atualiza alunos já importados. Novo envio da mesma identidade
+também não complementa o cadastro. Para esses casos, use a edição administrativa
+do aluno; não apague o histórico para forçar reimportação. Exclusões deliberadas
+continuam protegidas enquanto o histórico persistir. O intervalo padrão continua
+em 60 segundos, com as mesmas condições de ativação e permissões.
+
+`disability` não integra listagem resumida, dashboard nem Excel geral. A política
+de exportação anterior foi preservada: o Excel continua incluindo `allergies`,
+`physicalLimitations` e `foodRestrictions` para ADMIN e SECRETARIA. A ficha
+detalhada usa as permissões administrativas existentes; não foi criado um novo
+perfil ou permissão. Logs continuam sem respostas ou informações de saúde.
+
+Os testes da atualização usam exclusivamente dados fictícios e chamadas Google
+simuladas. Cobrem respostas completas, vazias e parciais, adultos e menores,
+planilhas anteriores, reordenação de colunas, limites 255/256, persistência,
+edição, limpeza, deduplicação, reprocessamento e exclusões. A contagem de testes
+na seção histórica abaixo se refere à implementação original da integração.
+
+Validação desta atualização: suíte completa do backend com `clean verify`, Java
+21, integração explicitamente desabilitada, SQL sem impressão e banco H2 em
+memória isolado: **255 testes, zero falhas, zero erros, zero ignorados**. Build do
+frontend com `npm run build` (TypeScript + Vite) concluído com sucesso. Nenhuma
+sincronização real ou inspeção autenticada da planilha foi executada nesta etapa.
 
 ## Idempotência, concorrência e exclusões
 
@@ -149,7 +216,7 @@ A proteção de exclusões vale enquanto o histórico persistir. Uso com dados r
 depende do banco persistente, migrations, controle de acesso e configuração
 definitiva aprovados pela instituição. Não habilite a planilha real para testes.
 
-## Validação da implementação
+## Validação da implementação original
 
 Suíte completa executada com `clean verify`, Java 21, perfil dev, integração
 desabilitada e H2 de validação isolado: **231 testes, zero falhas, zero erros,

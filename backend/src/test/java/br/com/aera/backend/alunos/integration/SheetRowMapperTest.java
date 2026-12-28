@@ -6,6 +6,16 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class SheetRowMapperTest {
+    static final List<String> HEALTH_HEADERS = List.of(
+            "O aluno possui alguma alergia? Se sim, qual?",
+            "O aluno possui alguma intolerância ou restrição alimentar? Se sim, qual?",
+            "O aluno possui alguma deficiência? Se sim, qual?");
+
+    static List<String> healthHeaders() {
+        var headers = new java.util.ArrayList<>(HEADERS);
+        headers.addAll(HEALTH_HEADERS);
+        return headers;
+    }
     static final List<String> HEADERS = List.of("Carimbo de data/hora", "Nome completo", "Data de nascimento",
             "E-mail", "Telefone", "Sexo", "Nome do responsável", "Telefone do responsável");
 
@@ -44,5 +54,43 @@ class SheetRowMapperTest {
                 "E-mail ", "  Telefone  ", "Sexo", "Nome do responsável (Para menores de idade)",
                 "Telefone do responsável (Para menores de idade)");
         assertThatCode(() -> new SheetRowMapper(headers)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void preservaChavesEFingerprintAnteriorQuandoNovasColunasEstaoVazias() {
+        var cells = List.of("t1", "Pessoa Ficticia", "2000-01-01", "", "00000000000", "Feminino", "", "");
+        var oldMapper = new SheetRowMapper(HEADERS);
+        var old = oldMapper.row("origem", cells);
+        assertThat(old.payloadHash()).isEqualTo(SheetRowMapper.hash(
+                "2000-01-01", "", "Pessoa Ficticia", "", "", "00000000000", "Feminino", "t1"));
+        var newMapper = new SheetRowMapper(healthHeaders());
+        var emptyCells = new java.util.ArrayList<>(cells);
+        emptyCells.addAll(List.of(" ", "", ""));
+        assertThat(newMapper.row("origem", emptyCells)).isEqualTo(old);
+        assertThat(newMapper.row("origem", cells)).isEqualTo(old);
+        var request = newMapper.request(old);
+        assertThat(request.allergies()).isNull();
+        assertThat(request.foodRestrictions()).isNull();
+        assertThat(request.disability()).isNull();
+        var missingTimestamp = new java.util.ArrayList<>(cells);
+        missingTimestamp.set(0, "");
+        assertThat(newMapper.row("origem", missingTimestamp)).isEqualTo(oldMapper.row("origem", missingTimestamp));
+    }
+
+    @Test
+    void mapeiaPerguntasExatasReordenadasEIgnoraLimitacoesFisicas() {
+        var headers = healthHeaders();
+        var cells = new java.util.ArrayList<>(List.of("t1", "Pessoa Ficticia", "2000-01-01", "",
+                "00000000000", "Feminino", "", "", " Alergia ficticia ", "Restricao ficticia", "Deficiencia ficticia"));
+        java.util.Collections.reverse(headers);
+        java.util.Collections.reverse(cells);
+        var mapper = new SheetRowMapper(headers);
+        var request = mapper.request(mapper.row("origem", cells));
+        assertThat(request.allergies()).isEqualTo("Alergia ficticia");
+        assertThat(request.foodRestrictions()).isEqualTo("Restricao ficticia");
+        assertThat(request.disability()).isEqualTo("Deficiencia ficticia");
+        assertThat(request.physicalLimitations()).isNull();
+        headers.add(HEALTH_HEADERS.getFirst());
+        assertThatThrownBy(() -> new SheetRowMapper(headers)).isInstanceOf(IllegalArgumentException.class);
     }
 }

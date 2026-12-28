@@ -102,7 +102,10 @@ public record StudentUpdateRequest(
         @Size(max = 255, message = "Restrições alimentares: máximo de 255 caracteres. Reduza o texto.")
         String foodRestrictions,
 
-        @Size(max = 24, message = "No maximo 24 campos opcionais podem ser limpos.")
+        @Size(max = 255, message = "Deficiência: máximo de 255 caracteres. Reduza o texto.")
+        String disability,
+
+        @Size(max = 25, message = "No maximo 25 campos opcionais podem ser limpos.")
         Set<@NotBlank(message = "O nome do campo a limpar nao pode estar em branco.") String> clearFields
 ) {
 }

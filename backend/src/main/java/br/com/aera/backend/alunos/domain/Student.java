@@ -116,6 +116,9 @@ public class Student {
     @Column(length = 2000)
     private String foodRestrictions;
 
+    @Column(length = 255)
+    private String disability;
+
     /** Data de cadastro gerada na insercao e preservada nas atualizacoes. */
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -361,6 +364,14 @@ public class Student {
 
     public void setFoodRestrictions(String foodRestrictions) {
         this.foodRestrictions = foodRestrictions;
+    }
+
+    public String getDisability() {
+        return disability;
+    }
+
+    public void setDisability(String disability) {
+        this.disability = disability;
     }
 
     public OffsetDateTime getCreatedAt() {

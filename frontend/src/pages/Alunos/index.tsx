@@ -21,7 +21,7 @@ const TEXT_FIELDS = [
   'sex', 'cpf', 'rg', 'address', 'neighborhood', 'city', 'zipCode', 'phone', 'whatsapp', 'email',
   'guardianName', 'guardianCpf', 'guardianPhone', 'guardianWhatsapp', 'relationship',
   'modality', 'level', 'classGroup', 'notes', 'importantInformation',
-  'allergies', 'physicalLimitations', 'foodRestrictions',
+  'allergies', 'physicalLimitations', 'foodRestrictions', 'disability',
 ] as const
 type TextField = (typeof TEXT_FIELDS)[number]
 
@@ -92,7 +92,7 @@ function validateForm(form: FormState): string[] {
     }
   }
   const limited: [TextField, string, number][] = [['address', 'Endereço', 60], ['neighborhood', 'Bairro', 20], ['city', 'Cidade', 20], ['guardianName', 'Nome do responsável', 60], ['classGroup', 'Turma', 25]]
-  const limits255: [TextField, string][] = [['notes', 'Observações'], ['importantInformation', 'Informações importantes'], ['allergies', 'Alergias'], ['physicalLimitations', 'Limitações físicas'], ['foodRestrictions', 'Restrições alimentares']]
+  const limits255: [TextField, string][] = [['notes', 'Observações'], ['importantInformation', 'Informações importantes'], ['allergies', 'Alergias'], ['physicalLimitations', 'Limitações físicas'], ['foodRestrictions', 'Intolerâncias e restrições alimentares'], ['disability', 'Deficiência']]
   if (form.fullName.trim().length > 65) problems.push(`Nome completo: máximo de 65 caracteres (você digitou ${form.fullName.trim().length}). Reduza o texto.`)
   for (const [field, label] of limits255) {
     if (form[field].trim().length > 255) problems.push(`${label}: máximo de 255 caracteres (você digitou ${form[field].trim().length}). Reduza o texto.`)
@@ -471,7 +471,8 @@ export function StudentForm() {
         <FormSection title="Saúde e alimentação" description="Informações importantes para a segurança do aluno durante as atividades.">
           <Field label="Alergias" wide><textarea rows={3} maxLength={255} placeholder="Ex.: medicamentos, picada de insetos, protetor solar. Deixe em branco se não houver." {...text('allergies')} /></Field>
           <Field label="Limitações físicas" wide><textarea rows={3} maxLength={255} placeholder="Ex.: problema cardíaco, asma, restrição de movimento. Deixe em branco se não houver." {...text('physicalLimitations')} /></Field>
-          <Field label="Alimentos que não pode comer" wide><textarea rows={3} maxLength={255} placeholder="Ex.: lactose, glúten, amendoim. Deixe em branco se não houver." {...text('foodRestrictions')} /></Field>
+          <Field label="Intolerâncias e restrições alimentares" wide><textarea rows={3} maxLength={255} placeholder="Ex.: lactose, glúten, amendoim. Deixe em branco se não houver." {...text('foodRestrictions')} /></Field>
+          <Field label="Deficiência" wide><textarea rows={3} maxLength={255} placeholder="Informe a deficiência e os cuidados relevantes para as atividades, se houver." {...text('disability')} /></Field>
         </FormSection>
 
         <FormSection title="Informações adicionais">
@@ -637,7 +638,8 @@ export function StudentDetails() {
           <DetailList items={[
             ['Alergias', student.allergies, true],
             ['Limitações físicas', student.physicalLimitations, true],
-            ['Alimentos que não pode comer', student.foodRestrictions, true],
+            ['Intolerâncias e restrições alimentares', student.foodRestrictions, true],
+            ['Deficiência', student.disability, true],
           ]} />
         </section>
 
