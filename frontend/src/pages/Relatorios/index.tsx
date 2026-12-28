@@ -3,10 +3,11 @@ import {
   ArrowRight,
   BarChart3,
   GraduationCap,
+  HandHeart,
 } from "lucide-react";
 import { useState } from "react";
-import { Button, PageHeader } from "../../components/common";
-import { assetService, studentService, ApiError } from "../../services";
+import { Button, ErrorText, PageHeader } from "../../components/common";
+import { assetService, sponsorService, studentService, ApiError } from "../../services";
 
 // Relatorios com download disponivel. Os demais ainda nao tem dados no back.
 const reports = [
@@ -25,6 +26,14 @@ const reports = [
     text: "Situação dos equipamentos e bens.",
     color: "orange",
     exportar: () => assetService.exportPlanilha(),
+  },
+  {
+    key: "patrocinadores",
+    icon: HandHeart,
+    title: "Relatório de patrocinadores",
+    text: "Empresas cadastradas como patrocinadoras, com contato e CNPJ.",
+    color: "teal",
+    exportar: () => sponsorService.exportPlanilha(),
   },
 ];
 
@@ -50,11 +59,7 @@ export default function Reports() {
         title="Relatórios"
         description="Gere relatórios para acompanhar as informações da AERA."
       />
-      {erro && (
-        <p role="alert" style={{ color: "#c0392b", margin: "0 0 1rem", fontWeight: 600, border: "1px solid #c0392b", borderRadius: 8, padding: "0.75rem 1rem", background: "#fdecea" }}>
-          {erro}
-        </p>
-      )}
+      {erro && <ErrorText onClose={() => setErro(null)}>{erro}</ErrorText>}
       <section className="report-grid">
         {reports.map(({ key, icon: Icon, title, text, color, exportar }) => (
           <article className="report-card" key={key}>

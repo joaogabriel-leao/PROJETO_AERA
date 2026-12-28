@@ -1,6 +1,7 @@
 package br.com.aera.backend.patrimonio.service;
 
 import br.com.aera.backend.common.exception.ResourceNotFoundException;
+import br.com.aera.backend.common.exception.ValidationFailedException;
 import br.com.aera.backend.common.relatorio.RelatorioPlanilha;
 import br.com.aera.backend.patrimonio.domain.Asset;
 import br.com.aera.backend.patrimonio.domain.AssetCondition;
@@ -11,6 +12,8 @@ import br.com.aera.backend.patrimonio.dto.AssetSummaryResponse;
 import br.com.aera.backend.patrimonio.dto.AssetUpdateRequest;
 import br.com.aera.backend.patrimonio.dto.PageResponse;
 import br.com.aera.backend.patrimonio.repository.AssetRepository;
+import br.com.aera.backend.patrocinador.domain.Patrocinador;
+import br.com.aera.backend.patrocinador.repository.PatrocinadorRepository;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -42,9 +45,11 @@ public class AssetService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final AssetRepository repository;
+    private final PatrocinadorRepository sponsorRepository;
 
-    public AssetService(AssetRepository repository) {
+    public AssetService(AssetRepository repository, PatrocinadorRepository sponsorRepository) {
         this.repository = repository;
+        this.sponsorRepository = sponsorRepository;
     }
 
     /**
@@ -79,6 +84,7 @@ public class AssetService {
         asset.setAcquisitionValue(request.acquisitionValue());
         asset.setSupplier(normalize(request.supplier()));
         asset.setNotes(normalize(request.notes()));
+        asset.setSponsor(resolveSponsor(request.sponsorId()));
 
         return AssetResponse.from(repository.save(asset));
     }
@@ -91,6 +97,7 @@ public class AssetService {
      * @param status   filtro exato por situacao
      * @param condition filtro exato por estado de conservacao
      * @param location filtro por localizacao (contains, case-insensitive)
+     * @param archived true lista somente os arquivados; false lista somente os ativos
      * @param page     numero da pagina (base 0)
      * @param size     tamanho da pagina
      */
@@ -101,6 +108,7 @@ public class AssetService {
             AssetStatus status,
             AssetCondition condition,
             String location,
+            boolean archived,
             int page,
             int size) {
 
@@ -110,7 +118,7 @@ public class AssetService {
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         int safePage = Math.max(page, 0);
 
-        Specification<Asset> spec = buildSpecification(search, category, status, condition, location);
+        Specification<Asset> spec = buildSpecification(search, category, status, condition, location, archived);
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.ASC, "code"));
 
         Page<AssetResponse> result = repository.findAll(spec, pageable).map(AssetResponse::from);
@@ -166,6 +174,12 @@ public class AssetService {
         if (request.notes() != null) {
             asset.setNotes(normalize(request.notes()));
         }
+        if (request.archived() != null) {
+            asset.setArchived(request.archived());
+        }
+        if (request.sponsorId() != null) {
+            asset.setSponsor(resolveSponsor(request.sponsorId()));
+        }
 
         return AssetResponse.from(repository.save(asset));
     }
@@ -184,16 +198,16 @@ public class AssetService {
 
     /**
      * Monta o resumo do patrimonio para o Dashboard: total de itens e
-     * contagens por situacao/estado relevantes.
+     * contagens por situacao/estado relevantes. Itens arquivados nao entram.
      */
     @Transactional(readOnly = true)
     public AssetSummaryResponse summary() {
         return new AssetSummaryResponse(
-                repository.count(),
-                repository.countByStatus(AssetStatus.DISPONIVEL),
-                repository.countByStatus(AssetStatus.EM_USO),
-                repository.countByStatus(AssetStatus.EM_MANUTENCAO),
-                repository.countByCondition(AssetCondition.DANIFICADO)
+                repository.countByArchived(false),
+                repository.countByStatusAndArchived(AssetStatus.DISPONIVEL, false),
+                repository.countByStatusAndArchived(AssetStatus.EM_USO, false),
+                repository.countByStatusAndArchived(AssetStatus.EM_MANUTENCAO, false),
+                repository.countByConditionAndArchived(AssetCondition.DANIFICADO, false)
         );
     }
 
@@ -206,18 +220,22 @@ public class AssetService {
     }
 
     /**
-     * Monta o filtro dinamico. Cada parametro so vira condicao se estiver
-     * preenchido, e as condicoes sao combinadas com AND.
+     * Monta o filtro dinamico. A condicao de arquivamento e sempre aplicada;
+     * os demais parametros so viram condicao se estiverem preenchidos.
+     * As condicoes sao combinadas com AND.
      */
     private Specification<Asset> buildSpecification(
             String search,
             String category,
             AssetStatus status,
             AssetCondition condition,
-            String location) {
+            String location,
+            boolean archived) {
 
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+
+            predicates.add(cb.equal(root.get("archived"), archived));
 
             if (hasText(search)) {
                 String like = "%" + search.toLowerCase(Locale.ROOT) + "%";
@@ -270,6 +288,25 @@ public class AssetService {
         return candidate;
     }
 
+    /**
+     * Converte o id recebido no patrocinador. Vazio retorna nulo (sem patrocinador).
+     * Id invalido ou inexistente retorna 400, pedindo que o usuario escolha de novo.
+     */
+    private Patrocinador resolveSponsor(String sponsorId) {
+        if (sponsorId == null || sponsorId.isBlank()) {
+            return null;
+        }
+        UUID id;
+        try {
+            id = UUID.fromString(sponsorId.trim());
+        } catch (IllegalArgumentException ex) {
+            throw new ValidationFailedException("Patrocinador inválido. Escolha novamente na lista.");
+        }
+        return sponsorRepository.findById(id)
+                .orElseThrow(() -> new ValidationFailedException(
+                        "Patrocinador selecionado não existe mais. Atualize a página e escolha novamente."));
+    }
+
     private String formatCode(int number) {
         return CODE_PREFIX + String.format("%04d", number);
     }
@@ -300,7 +337,7 @@ public class AssetService {
         List<String> cabecalho = List.of(
                 "Código", "Item", "Descrição", "Categoria", "Quantidade", "Unidade", "Localização",
                 "Estado de conservação", "Situação", "Data de aquisição", "Valor de aquisição",
-                "Fornecedor", "Observações");
+                "Fornecedor", "Patrocinador", "Observações", "Arquivado");
         List<List<Object>> linhas = repository.findAll(Sort.by(Sort.Direction.ASC, "code")).stream()
                 .map(item -> Arrays.<Object>asList(
                         item.getCode(),
@@ -315,7 +352,9 @@ public class AssetService {
                         item.getAcquisitionDate(),
                         item.getAcquisitionValue(),
                         item.getSupplier(),
-                        item.getNotes()))
+                        item.getSponsor() == null ? null : item.getSponsor().getName(),
+                        item.getNotes(),
+                        item.isArchived() ? "Sim" : "Não"))
                 .toList();
         return new RelatorioPlanilha.Tabela("Patrimônio", cabecalho, linhas);
     }

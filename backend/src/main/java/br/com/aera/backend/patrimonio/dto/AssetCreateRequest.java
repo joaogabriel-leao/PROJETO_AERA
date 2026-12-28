@@ -65,6 +65,10 @@ public record AssetCreateRequest(
         String supplier,
 
         @Size(max = 255, message = "Observações: máximo de 255 caracteres. Reduza o texto.")
-        String notes
+        String notes,
+
+        /** Id do patrocinador (doador). Opcional: vazio ou ausente significa sem patrocinador. */
+        @Size(max = 36, message = "Patrocinador inválido. Escolha novamente na lista.")
+        String sponsorId
 ) {
 }

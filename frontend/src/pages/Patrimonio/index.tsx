@@ -1,12 +1,12 @@
-import { Archive, ChevronDown, Eye, PackagePlus, Pencil, Plus, Save, Search, Trash2, Wrench, X, AlertCircle } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, ChevronDown, Eye, PackagePlus, Pencil, Plus, Save, Search, Trash2, Wrench, X, AlertCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Breadcrumb, Button, DataTable, EmptyState, Field, FormSection, PageHeader, StatusBadge, SuccessText } from '../../components/common'
+import { Breadcrumb, Button, DataTable, EmptyState, ErrorText, Field, FormSection, PageHeader, StatusBadge, SuccessText } from '../../components/common'
 import { useFlashMessage } from '../../hooks/useFlashMessage'
 import { StatCard } from '../../components/dashboard/StatCard'
-import { assetService, ApiError } from '../../services'
-import type { Asset, AssetCondition, AssetInput, AssetStatus, AssetSummary, StatusTone } from '../../types'
+import { assetService, sponsorService, ApiError } from '../../services'
+import type { Asset, AssetCondition, AssetInput, AssetStatus, AssetSummary, Sponsor, StatusTone } from '../../types'
 
 // --- Mapas de valor do enum (backend) -> rotulo legivel (PT-BR) para exibicao ---
 const CONDITION_LABELS: Record<AssetCondition, string> = {
@@ -35,10 +35,10 @@ const STATUS_TONES: Record<AssetStatus, StatusTone> = {
   BAIXADO: 'danger',
 }
 
-export function AssetsList() {
+// Lista de patrimonio ativo (padrao) ou, com archived, a tela de itens arquivados.
+export function AssetsList({ archived = false }: { archived?: boolean } = {}) {
   const flashMessage = useFlashMessage()
-  const [deleteSuccess, setDeleteSuccess] = useState<string | null>(null)
-  const successMessage = deleteSuccess ?? flashMessage
+  const [successMessage, setSuccessMessage] = useState<string | null>(flashMessage)
   const [actionError, setActionError] = useState<string | null>(null)
   const [toDelete, setToDelete] = useState<Asset | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -60,10 +60,10 @@ export function AssetsList() {
     if (!toDelete) return
     setDeleting(true)
     setActionError(null)
-    setDeleteSuccess(null)
+    setSuccessMessage(null)
     try {
       await assetService.delete(toDelete.id)
-      setDeleteSuccess(`Item ${toDelete.name} excluído com sucesso!`)
+      setSuccessMessage(`Item ${toDelete.name} excluído com sucesso!`)
       setToDelete(null)
       if (assets.length === 1 && page > 0) setPage(page - 1)
       else await fetchAssets()
@@ -72,6 +72,21 @@ export function AssetsList() {
       setToDelete(null)
     } finally {
       setDeleting(false)
+    }
+  }
+
+  // Arquiva ou desarquiva o item (reversivel, sem confirmacao) e recarrega a lista.
+  async function handleArchiveChange(asset: Asset, archive: boolean) {
+    setActionError(null)
+    setSuccessMessage(null)
+    try {
+      await assetService.archive(asset.id, archive)
+      setSuccessMessage(archive ? `Item ${asset.name} arquivado com sucesso!` : `Item ${asset.name} desarquivado com sucesso!`)
+      if (assets.length === 1 && page > 0) setPage(page - 1)
+      else await fetchAssets()
+    } catch (err) {
+      const fallback = archive ? 'Não foi possível arquivar o item.' : 'Não foi possível desarquivar o item.'
+      setActionError(err instanceof ApiError ? err.message : fallback)
     }
   }
 
@@ -90,6 +105,7 @@ export function AssetsList() {
         status: statusFilter || undefined,
         condition: conditionFilter || undefined,
         category: categoryFilter || undefined,
+        archived: archived ? 'true' : 'false',
         page,
         size,
       })
@@ -103,7 +119,7 @@ export function AssetsList() {
     } finally {
       setLoading(false)
     }
-  }, [search, statusFilter, conditionFilter, categoryFilter, page])
+  }, [search, statusFilter, conditionFilter, categoryFilter, archived, page])
 
   // Busca o resumo real (totais globais, nao so da pagina atual).
   const fetchSummary = useCallback(async () => {
@@ -143,13 +159,20 @@ export function AssetsList() {
   return (
     <>
       <PageHeader
-        title="Patrimônio"
-        description="Controle equipamentos e bens da AERA."
-        action={<Link className="button button-primary" to="/patrimonio/novo"><Plus size={18} />Cadastrar item</Link>}
+        title={archived ? 'Patrimônio arquivado' : 'Patrimônio'}
+        description={archived ? 'Itens arquivados. Eles não aparecem na lista de patrimônio ativo.' : 'Controle equipamentos e bens da AERA.'}
+        action={archived
+          ? <Link className="button button-secondary" to="/patrimonio"><ArrowLeft size={18} />Voltar para patrimônio</Link>
+          : (
+            <div style={{ display: 'flex', gap: 10 }}>
+              <Link className="button button-secondary" to="/patrimonio/arquivados"><Archive size={18} />Ver itens arquivados</Link>
+              <Link className="button button-primary" to="/patrimonio/novo"><Plus size={18} />Cadastrar item</Link>
+            </div>
+          )}
       />
 
-      {successMessage && <SuccessText>{successMessage}</SuccessText>}
-      {actionError && <p role="alert" style={{ color: '#c0392b', margin: '0 0 1rem', whiteSpace: 'pre-line', fontWeight: 600, border: '1px solid #c0392b', borderRadius: 8, padding: '0.75rem 1rem', background: '#fdecea' }}>{actionError}</p>}
+      {successMessage && <SuccessText onClose={() => setSuccessMessage(null)}>{successMessage}</SuccessText>}
+      {actionError && <ErrorText onClose={() => setActionError(null)}>{actionError}</ErrorText>}
       {toDelete && (
         <section className="card detail-card" style={{ marginBottom: '1rem', minHeight: 0 }}>
           <h2>Excluir item</h2>
@@ -161,6 +184,7 @@ export function AssetsList() {
         </section>
       )}
 
+      {!archived && (
       <section className="stats-grid asset-stats">
         <StatCard label="Total de itens" value={String(stats.total)} icon={<Archive size={22} />} />
         <StatCard label="Disponíveis" value={String(stats.available)} icon={<PackagePlus size={22} />} accent="teal" />
@@ -168,6 +192,7 @@ export function AssetsList() {
         <StatCard label="Em manutenção" value={String(stats.maintenance)} icon={<Wrench size={22} />} accent="navy" />
         <StatCard label="Danificados" value={String(stats.damaged)} icon={<Wrench size={22} />} accent="navy" />
       </section>
+      )}
 
       <section className="card list-card">
         <div className="toolbar">
@@ -212,12 +237,14 @@ export function AssetsList() {
         </div>
 
         <DataTable
-          columns={['Código', 'Item', 'Categoria', 'Quantidade', 'Localização', 'Estado', 'Situação', 'Ações']}
+          columns={['Código', 'Item', 'Categoria', 'Quantidade', 'Localização', 'Patrocinador', 'Estado', 'Situação', 'Ações']}
           empty={
             loading ? (
               <EmptyState icon={<Archive size={25} />} title="Carregando itens..." />
             ) : error ? (
               <EmptyState icon={<Archive size={25} />} title="Erro ao carregar." description={error} action={<Button variant="secondary" onClick={() => fetchAssets()}>Tentar novamente</Button>} />
+            ) : archived ? (
+              <EmptyState icon={<Archive size={25} />} title="Nenhum item arquivado." description="Itens arquivados aparecem aqui e podem ser desarquivados a qualquer momento." />
             ) : (
               <EmptyState icon={<Archive size={25} />} title="Nenhum item cadastrado." description="Cadastre o primeiro item para acompanhar o patrimônio." action={<Link className="button button-primary" to="/patrimonio/novo"><Plus size={17} />Cadastrar primeiro item</Link>} />
             )
@@ -231,11 +258,15 @@ export function AssetsList() {
                   <td>{asset.category}</td>
                   <td>{asset.quantity} {asset.unit}</td>
                   <td>{asset.location || '—'}</td>
+                  <td>{asset.sponsorName || '—'}</td>
                   <td>{CONDITION_LABELS[asset.condition]}</td>
                   <td><StatusBadge tone={STATUS_TONES[asset.status]}>{STATUS_LABELS[asset.status]}</StatusBadge></td>
                   <td>
                     <Link className="icon-button" to={`/patrimonio/${asset.id}`} aria-label={`Ver detalhes de ${asset.name}`}><Eye size={18} /></Link>
                     <Link className="icon-button" to={`/patrimonio/${asset.id}/editar`} aria-label={`Editar ${asset.name}`}><Pencil size={18} /></Link>
+                    {archived
+                      ? <button className="icon-button" type="button" aria-label={`Desarquivar ${asset.name}`} title="Desarquivar" onClick={() => handleArchiveChange(asset, false)}><ArchiveRestore size={18} /></button>
+                      : <button className="icon-button" type="button" aria-label={`Arquivar ${asset.name}`} title="Arquivar" onClick={() => handleArchiveChange(asset, true)}><Archive size={18} /></button>}
                     <button className="icon-button" type="button" aria-label={`Excluir ${asset.name}`} onClick={() => setToDelete(asset)}><Trash2 size={18} /></button>
                   </td>
                 </tr>
@@ -306,7 +337,7 @@ function converterValor(valor: string | number | undefined): number | undefined 
 }
 
 // Regras de preenchimento do item (espelham o backend). Uma mensagem clara por problema.
-function validarItem(dados: { name?: string; description?: string; quantity?: number | string; code?: string; location?: string; supplier?: string; notes?: string; acquisitionValue?: number | string; acquisitionDate?: string }): string[] {
+function validarItem(dados: { name?: string; description?: string; quantity?: number | string; code?: string; location?: string; notes?: string; acquisitionValue?: number | string; acquisitionDate?: string }): string[] {
   const problemas: string[] = []
   if (!dados.name?.trim()) problemas.push('Nome do item: campo obrigatório. Informe o nome do item.')
   else if (dados.name.trim().length > 60) problemas.push(`Nome do item: máximo de 60 caracteres (você digitou ${dados.name.trim().length}). Reduza o texto.`)
@@ -319,7 +350,6 @@ function validarItem(dados: { name?: string; description?: string; quantity?: nu
   if (dados.acquisitionDate !== undefined && !dados.acquisitionDate) problemas.push('Data de aquisição: campo obrigatório. Informe a data de aquisição do item.')
   if ((dados.code?.trim().length ?? 0) > 40) problemas.push('Código: máximo de 40 caracteres. Reduza o texto ou deixe em branco para gerar automaticamente.')
   if ((dados.location?.trim().length ?? 0) > 20) problemas.push('Localização: máximo de 20 caracteres. Reduza o texto.')
-  if ((dados.supplier?.trim().length ?? 0) > 60) problemas.push('Fornecedor: máximo de 60 caracteres. Reduza o texto.')
   if ((dados.notes?.trim().length ?? 0) > 255) problemas.push('Observações: máximo de 255 caracteres. Reduza o texto.')
   const valor = converterValor(dados.acquisitionValue)
   if (valor !== undefined && Number.isNaN(valor)) problemas.push('Valor de aquisição inválido: informe um número. Exemplo: 1.234,50.')
@@ -330,6 +360,7 @@ function validarItem(dados: { name?: string; description?: string; quantity?: nu
 
 // Estado inicial do formulario.
 const initialForm = {
+  sponsorId: '',
   code: '',
   name: '',
   category: CATEGORY_OPTIONS[0],
@@ -341,7 +372,6 @@ const initialForm = {
   condition: 'NOVO' as AssetCondition,
   status: 'DISPONIVEL' as AssetStatus,
   acquisitionValue: '',
-  supplier: '',
   notes: '',
 }
 
@@ -359,8 +389,8 @@ function toForm(asset: Asset): typeof initialForm {
     status: asset.status,
     acquisitionDate: asset.acquisitionDate ?? '',
     acquisitionValue: asset.acquisitionValue != null ? mascararValor(String(asset.acquisitionValue)) : '',
-    supplier: asset.supplier ?? '',
     notes: asset.notes ?? '',
+    sponsorId: asset.sponsorId ?? '',
   }
 }
 
@@ -370,6 +400,11 @@ export function AssetForm() {
   const isEdit = Boolean(id)
   const navigate = useNavigate()
   const [form, setForm] = useState(initialForm)
+  // Patrocinador salvo no item (edicao): so e enviado ao backend se o usuario trocar.
+  const [initialSponsorId, setInitialSponsorId] = useState('')
+  const [currentSponsor, setCurrentSponsor] = useState<{ id: string; name: string } | null>(null)
+  const [sponsors, setSponsors] = useState<Sponsor[]>([])
+  const [sponsorsError, setSponsorsError] = useState<string | null>(null)
   const [loading, setLoading] = useState(isEdit)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -379,11 +414,26 @@ export function AssetForm() {
     if (!id) return
     let active = true
     assetService.getById(id)
-      .then((asset) => { if (active) setForm(toForm(asset)) })
+      .then((asset) => {
+        if (!active) return
+        setForm(toForm(asset))
+        setInitialSponsorId(asset.sponsorId ?? '')
+        setCurrentSponsor(asset.sponsorId ? { id: asset.sponsorId, name: asset.sponsorName ?? 'Patrocinador atual' } : null)
+      })
       .catch((err) => { if (active) setLoadError(err instanceof ApiError ? err.message : 'Não foi possível carregar o item.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [id])
+
+  // Lista de patrocinadores para o campo de doador (ate 100; o formulario nao pagina).
+  useEffect(() => {
+    sponsorService.list({ size: 100 })
+      .then((result) => setSponsors(result.content))
+      .catch((err) => {
+        setSponsors([])
+        setSponsorsError(err instanceof ApiError ? `Não foi possível carregar os patrocinadores: ${err.message}` : 'Não foi possível carregar a lista de patrocinadores. Recarregue a página para tentar de novo.')
+      })
+  }, [])
 
   // Atualiza um campo do formulario de forma generica.
   function updateField<K extends keyof typeof initialForm>(key: K, value: (typeof initialForm)[K]) {
@@ -396,7 +446,7 @@ export function AssetForm() {
 
     // Validacao dos campos obrigatorios ANTES de enviar ao backend.
     // Monta uma lista com o que estiver faltando para exibir uma mensagem clara.
-    const problemas = validarItem({ name: form.name, description: form.description, quantity: form.quantity, code: form.code, location: form.location, supplier: form.supplier, notes: form.notes, acquisitionValue: form.acquisitionValue, acquisitionDate: form.acquisitionDate })
+    const problemas = validarItem({ name: form.name, description: form.description, quantity: form.quantity, code: form.code, location: form.location, notes: form.notes, acquisitionValue: form.acquisitionValue, acquisitionDate: form.acquisitionDate })
     if (problemas.length > 0) {
       setError(problemas.join('\n'))
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -419,9 +469,9 @@ export function AssetForm() {
       status: form.status,
       acquisitionDate: form.acquisitionDate,
       acquisitionValue: converterValor(form.acquisitionValue),
-      supplier: form.supplier.trim() || undefined,
       notes: form.notes.trim() || undefined,
       description: form.description.trim(),
+      sponsorId: form.sponsorId || undefined,
     }
 
     try {
@@ -438,8 +488,9 @@ export function AssetForm() {
           status: payload.status,
           acquisitionDate: payload.acquisitionDate,
           acquisitionValue: payload.acquisitionValue,
-          supplier: payload.supplier ?? '',
           notes: payload.notes ?? '',
+          // Vazio remove o vinculo; so envia se o usuario trocou o patrocinador.
+          sponsorId: form.sponsorId !== initialSponsorId ? form.sponsorId : undefined,
         })
         navigate(`/patrimonio/${id}`, { state: { success: `Alterações do item ${payload.name} salvas com sucesso!` } })
       } else {
@@ -475,7 +526,7 @@ export function AssetForm() {
     <>
       <Breadcrumb items={['Patrimônio', title]} />
       <PageHeader title={title} description={isEdit ? 'Altere as informações e salve.' : 'Adicione um equipamento ou bem ao patrimônio da AERA.'} />
-      {error && <p role="alert" style={{ color: '#c0392b', margin: '0 0 1rem', whiteSpace: 'pre-line', fontWeight: 600, border: '1px solid #c0392b', borderRadius: 8, padding: '0.75rem 1rem', background: '#fdecea' }}>{error}</p>}
+      {error && <ErrorText onClose={() => setError(null)}>{error}</ErrorText>}
       <form onSubmit={handleSubmit} className="form-card" noValidate>
         <FormSection title="Identificação" description="Informações básicas para identificar o item.">
           <Field label="Código do patrimônio">
@@ -500,6 +551,7 @@ export function AssetForm() {
                 <option key={option} value={option}>{option}</option>
               ))}
             </select>
+            {sponsorsError && <small role="alert" style={{ color: '#c0392b', fontWeight: 600 }}>{sponsorsError}</small>}
           </label>
           <Field label="Descrição" required wide>
             <textarea
@@ -574,13 +626,18 @@ export function AssetForm() {
               onChange={(e) => updateField('acquisitionValue', mascararValor(e.target.value))}
             />
           </Field>
-          <Field label="Fornecedor">
-            <input
-              maxLength={60}
-              value={form.supplier}
-              onChange={(e) => updateField('supplier', e.target.value)}
-            />
-          </Field>
+          <label className="field">
+            <span>Patrocinador (doador)</span>
+            <select value={form.sponsorId} onChange={(e) => updateField('sponsorId', e.target.value)}>
+              <option value="">Nenhum</option>
+              {currentSponsor && !sponsors.some((s) => s.id === currentSponsor.id) && (
+                <option value={currentSponsor.id}>{currentSponsor.name}</option>
+              )}
+              {sponsors.map((sponsor) => (
+                <option key={sponsor.id} value={sponsor.id}>{sponsor.name}</option>
+              ))}
+            </select>
+          </label>
           <Field label="Observações" wide>
             <textarea
               rows={4}
@@ -615,13 +672,30 @@ export function AssetDetails() {
   // Modos da tela e estados das acoes.
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
-  const successMessage = useFlashMessage()
+  const flashMessage = useFlashMessage()
+  const [successMessage, setSuccessMessage] = useState<string | null>(flashMessage)
 
   const [changingStatus, setChangingStatus] = useState(false)
   const [newStatus, setNewStatus] = useState<AssetStatus>('DISPONIVEL')
 
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
+
+  // Arquiva ou desarquiva o item (reversivel, sem confirmacao) e volta para a lista com aviso.
+  async function handleArchiveChange() {
+    if (!id || !asset) return
+    const archive = !asset.archived
+    setActionError(null)
+    setSaving(true)
+    try {
+      await assetService.archive(id, archive)
+      navigate('/patrimonio', { state: { success: archive ? `Item ${asset.name} arquivado com sucesso!` : `Item ${asset.name} desarquivado com sucesso!` } })
+    } catch (err) {
+      const fallback = archive ? 'Não foi possível arquivar o item.' : 'Não foi possível desarquivar o item.'
+      setActionError(err instanceof ApiError ? err.message : fallback)
+      setSaving(false)
+    }
+  }
 
   // Busca o item pelo id da URL.
   const fetchAsset = useCallback(async () => {
@@ -710,21 +784,27 @@ export function AssetDetails() {
         <div>
           <span className="eyebrow">Patrimônio · {asset.code}</span>
           <h1>{asset.name}</h1>
-          <p><StatusBadge tone={STATUS_TONES[asset.status]}>{STATUS_LABELS[asset.status]}</StatusBadge></p>
+          <p>
+            <StatusBadge tone={STATUS_TONES[asset.status]}>{STATUS_LABELS[asset.status]}</StatusBadge>
+            {asset.archived && <> <StatusBadge tone="neutral">Arquivado</StatusBadge></>}
+          </p>
         </div>
         <div className="detail-actions">
           <Button variant="secondary" onClick={() => { setChangingStatus(true); setNewStatus(asset.status) }}>
             <ChevronDown size={18} />Alterar situação
           </Button>
           <Link className="button button-secondary" to={`/patrimonio/${asset.id}/editar`}><Pencil size={18} />Editar item</Link>
+          <Button variant="secondary" onClick={handleArchiveChange} disabled={saving}>
+            {asset.archived ? <><ArchiveRestore size={18} />Desarquivar</> : <><Archive size={18} />Arquivar</>}
+          </Button>
           <Button variant="ghost" onClick={() => setConfirmingDelete(true)}>
             <Trash2 size={18} />Excluir
           </Button>
         </div>
       </section>
 
-      {successMessage && <SuccessText>{successMessage}</SuccessText>}
-      {actionError && <p role="alert" style={{ color: '#c0392b', margin: '0 0 1rem', whiteSpace: 'pre-line', fontWeight: 600 }}>{actionError}</p>}
+      {successMessage && <SuccessText onClose={() => setSuccessMessage(null)}>{successMessage}</SuccessText>}
+      {actionError && <ErrorText onClose={() => setActionError(null)}>{actionError}</ErrorText>}
 
       {/* Dialogo: alterar situacao */}
       {changingStatus && (
@@ -770,7 +850,7 @@ export function AssetDetails() {
               <div><dt>Situação</dt><dd><StatusBadge tone={STATUS_TONES[asset.status]}>{STATUS_LABELS[asset.status]}</StatusBadge></dd></div>
               <div><dt>Data de aquisição</dt><dd>{asset.acquisitionDate ?? '—'}</dd></div>
               <div><dt>Valor de aquisição</dt><dd>{asset.acquisitionValue != null ? asset.acquisitionValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—'}</dd></div>
-              <div><dt>Fornecedor</dt><dd>{asset.supplier || '—'}</dd></div>
+              <div><dt>Patrocinador (doador)</dt><dd>{asset.sponsorName || '—'}</dd></div>
               <div className="detail-list-wide"><dt>Observações</dt><dd>{asset.notes || '—'}</dd></div>
             </dl>
           </section>

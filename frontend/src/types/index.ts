@@ -71,9 +71,30 @@ export type Asset = {
   acquisitionValue?: number
   supplier?: string
   notes?: string
+  archived: boolean
+  sponsorId?: string | null
+  sponsorName?: string | null
 }
 
-export type AssetInput = Omit<Asset, 'id' | 'description'> & { description: string }
+export type AssetInput = Omit<Asset, 'id' | 'description' | 'archived' | 'sponsorName'> & { description: string }
+
+/** Patrocinador (empresa que doa para a instituicao). Campos vazios chegam como null. */
+export type Sponsor = {
+  id: string
+  name: string
+  cnpj?: string | null
+  contactName?: string | null
+  phone?: string | null
+  email?: string | null
+  address?: string | null
+  notes?: string | null
+}
+
+/** Resumo de empresas colaboradoras (GET /patrocinadores/resumo). */
+export type SponsorSummary = { total: number }
+
+/** Formulario de patrocinador: texto; o backend trata vazio como nulo. */
+export type SponsorInput = { name: string; cnpj: string; contactName: string; phone: string; email: string; address: string; notes: string }
 
 export type AssetSummary = {
   total: number

@@ -1,10 +1,13 @@
 package br.com.aera.backend.patrimonio.domain;
 
+import br.com.aera.backend.patrocinador.domain.Patrocinador;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -78,6 +81,18 @@ public class Asset {
     /** Observacoes livres (opcional). */
     @Column(length = 255)
     private String notes;
+
+    /**
+     * Item arquivado: sai da listagem principal e dos totais, mas continua no banco.
+     * Independe da situacao ({@link AssetStatus}), que descreve onde/como o item esta.
+     */
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
+    private boolean archived = false;
+
+    /** Empresa doadora do item (opcional). */
+    @ManyToOne
+    @JoinColumn(name = "sponsor_id")
+    private Patrocinador sponsor;
 
     /** Construtor vazio exigido pelo JPA/Hibernate. */
     public Asset() {
@@ -195,5 +210,21 @@ public class Asset {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public boolean isArchived() {
+        return archived;
+    }
+
+    public void setArchived(boolean archived) {
+        this.archived = archived;
+    }
+
+    public Patrocinador getSponsor() {
+        return sponsor;
+    }
+
+    public void setSponsor(Patrocinador sponsor) {
+        this.sponsor = sponsor;
     }
 }
